@@ -628,10 +628,10 @@ export function ProviderInstanceDetail({
             }
           />
         ) : null}
-        {provider?.usageLimits !== undefined || instance.usageBudgetUsd !== undefined ? (
+        {(
           <SettingsRow
             title={gt`Usage budget`}
-            description={gt`What this account's usage limit is worth in dollars. The chat usage chip derives dollars used and left from the percent used of the longest limit window (monthly, else weekly).`}
+            description={gt`What this account's usage limit is worth in dollars. The usage chip works out dollars used and left from the percent used, so it needs a provider that reports usage.`}
             control={
               <UsageBudgetField
                 id={`provider-instance-${instanceId}-usage-budget`}
