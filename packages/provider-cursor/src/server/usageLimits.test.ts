@@ -42,6 +42,19 @@ describe("Cursor usage limits", () => {
     );
   });
 
+  it("falls back to spend against a limit when no percentages come back", () => {
+    expect(
+      cursorUsageResponseToLimits({ planUsage: { totalSpend: 2500, limit: 10000 } }, checkedAt)
+        .windows,
+    ).toEqual([{ id: "planSpend", kind: "monthly", label: "Plan spend", usedPercent: 25 }]);
+    expect(
+      cursorUsageResponseToLimits(
+        { spendLimitUsage: { pooledUsed: 50, pooledLimit: 200, individualUsed: 10 } },
+        checkedAt,
+      ).windows,
+    ).toEqual([{ id: "pooledLimit", kind: "monthly", label: "Team spend limit", usedPercent: 25 }]);
+  });
+
   it.effect("exchanges an API key to read its account limits", () =>
     Effect.gen(function* () {
       const requests: Array<readonly [string, string | undefined]> = [];
