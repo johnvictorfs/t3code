@@ -38,7 +38,10 @@ export function useOpenLocalWorkspace() {
   const shellHasSnapshot = useEnvironmentShellHasSnapshot(localEnvironmentId);
   const ready = localConnectedWithConfig && shellHasSnapshot;
 
-  const open = (request: DesktopAppActivationRequest) =>
+  const open = (
+    request: DesktopAppActivationRequest,
+    threadOptions?: Parameters<typeof openThread>[1],
+  ) =>
     handleDesktopAppActivationRequest(request, {
       getTarget: () => {
         if (localEnvironmentId === null) return null;
@@ -97,7 +100,7 @@ export function useOpenLocalWorkspace() {
             reportProjectFailure(m(msg("Failed to unarchive project")), result, m),
           );
         }
-        return openThread(projectRef);
+        return openThread(projectRef, threadOptions);
       },
     });
 
