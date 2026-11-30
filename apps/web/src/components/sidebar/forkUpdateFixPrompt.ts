@@ -30,8 +30,8 @@ export function buildForkUpdateFixPrompt(input: {
           "1. Find the cause in the log tail and make the smallest fix. Commit code fixes with a conventional commit message.",
           `2. If the error names \`.desktop-build.lock\`, check that no desktop build is running and \`git status\` is clean, then remove it.`,
         ]),
-    `${isRebase ? 4 : 3}. Run \`zsh -lic 'bash scripts/fork-update.sh run --force --no-install'\` from ${input.repo} in the foreground, not in the background, and check that it exits 0. It takes a few minutes.`,
+    `${isRebase ? 4 : 3}. Run \`zsh -lic 'bash ${input.repo}/scripts/fork-update.sh run --force --no-install'\` from ${input.repo} in the foreground, not in the background, and check that it exits 0. It takes a few minutes.`,
     "",
-    "Do not run `scripts/fork-update.sh install` or `run` without `--no-install`. Installing quits T3 Code, which ends this thread. When the build is done, tell me in two or three sentences what you fixed, and to quit T3 Code and run `scripts/fork-update.sh install`.",
+    `Do not run \`${input.repo}/scripts/fork-update.sh install\` or \`run\` without \`--no-install\`. Installing quits T3 Code, which ends this thread. When the build is done, tell me in two or three sentences what you fixed, and to quit T3 Code and run \`${input.repo}/scripts/fork-update.sh install\`.`,
   ].join("\n");
 }
