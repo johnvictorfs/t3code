@@ -23,6 +23,7 @@ import {
   ProviderInstanceId,
   RunId,
   ThreadId,
+  WorkstreamId,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 import { resolveSidebarRowLayout } from "./sidebar/sidebarRowLayout";
@@ -740,6 +741,7 @@ describe("sidebar settled pagination", () => {
           {
             scratchWorkspaceRoot: null,
             shellThreadFamilies: false,
+            settings: { workstreams: {} },
           } as unknown as EnvironmentServerConfig,
         ],
       ]),
@@ -1363,5 +1365,88 @@ describe("sidebar thread group collapse", () => {
     await userEvent.click(heading("snoozed"));
     await expect.element(heading("snoozed")).toHaveAttribute("aria-expanded", "true");
     expect(heading("active").getAttribute("aria-expanded")).toBe("true");
+  });
+});
+
+describe("sidebar workstream folders", () => {
+  async function renderWithWorkstream() {
+    const billing = WorkstreamId.make("billing");
+    const environmentId = EnvironmentId.make("local");
+    const apiProject = project("api");
+    const webProject = project("web");
+    const grouped = makeThreadFixture({
+      environmentId,
+      id: ThreadId.make("grouped"),
+      projectId: apiProject.id,
+      title: "Fix invoice emails",
+      workstreamId: billing,
+    });
+    const ungrouped = makeThreadFixture({
+      environmentId,
+      id: ThreadId.make("ungrouped"),
+      projectId: webProject.id,
+      title: "Tweak landing page",
+    });
+    vi.mocked(usePrimaryEnvironmentId).mockReturnValue(environmentId);
+    vi.mocked(useConnectedEnvironmentIds).mockReturnValue([environmentId]);
+    vi.mocked(useProjects).mockReturnValue([apiProject, webProject]);
+    vi.mocked(useQuietThreadShells).mockReturnValue([grouped, ungrouped]);
+    vi.mocked(useServerConfigs).mockReturnValue(
+      new Map([
+        [
+          environmentId,
+          {
+            scratchWorkspaceRoot: null,
+            shellThreadFamilies: false,
+            settings: {
+              workstreams: {
+                [billing]: { name: "Billing", order: 0, createdAt: "2026-01-01T00:00:00.000Z" },
+              },
+            },
+          } as unknown as EnvironmentServerConfig,
+        ],
+      ]),
+    );
+    const threadRef = scopeThreadRef(environmentId, ungrouped.id);
+    vi.mocked(useThreadRouteTarget).mockReturnValue({ kind: "server", threadRef });
+    const startThread = vi.fn().mockResolvedValue(null);
+    vi.mocked(useHandleNewThread).mockReturnValue({
+      activeDraftThread: null,
+      activeThread: ungrouped,
+      defaultProjectRef: scopeProjectRef(environmentId, webProject.id),
+      defaultProjectFallbackReady: true,
+      handleNewThread: startThread,
+      routeDraftId: null,
+      routeThreadRef: threadRef,
+    });
+    const screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    return { screen, startThread, billing, apiProject, environmentId };
+  }
+
+  it("lists a workstream's threads under its folder and the rest below it", async () => {
+    const { screen } = await renderWithWorkstream();
+    await using _screen = screen;
+    const folder = screen.container.querySelector('[data-testid="sidebar-workstream-folder"]');
+    expect(folder?.textContent).toContain("Billing");
+    const order = [...screen.container.querySelectorAll<HTMLElement>("[data-thread-item]")].map(
+      (row) => row.textContent ?? "",
+    );
+    expect(order[0]).toContain("Fix invoice emails");
+    expect(order[1]).toContain("Tweak landing page");
+  });
+
+  it("starts a new thread in the workstream, in the project it last worked in", async () => {
+    const { screen, startThread, billing, apiProject, environmentId } =
+      await renderWithWorkstream();
+    await using _screen = screen;
+    await userEvent.click(screen.getByRole("button", { name: "New thread in Billing" }));
+    expect(startThread).toHaveBeenCalledExactlyOnceWith(
+      scopeProjectRef(environmentId, apiProject.id),
+      { workstreamId: billing },
+    );
   });
 });

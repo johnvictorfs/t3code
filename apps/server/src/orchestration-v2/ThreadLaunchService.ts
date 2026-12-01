@@ -26,6 +26,7 @@ import {
   type GitManagerServiceError,
   TaskFolderError,
   ThreadId,
+  WorkstreamId,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -111,6 +112,7 @@ export interface ThreadLaunchInput {
   readonly generateTitle?: boolean;
   /** The caller chose `title`, so a first message keeps it. */
   readonly titleRenamed?: boolean;
+  readonly workstreamId?: WorkstreamId;
   readonly modelSelection: ModelSelection;
   readonly runtimeMode: RuntimeMode;
   readonly interactionMode: ProviderInteractionMode;

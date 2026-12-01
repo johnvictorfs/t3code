@@ -21,6 +21,8 @@ const state = vi.hoisted(() => ({
   granted: new Set<string>(),
   effects: [] as string[],
   latestRun: null as { readonly status: string; readonly completedAt: string | null } | null,
+  workstreamMoves: [] as Array<string | null>,
+  openWorkstreamDialog: vi.fn<(request: { onCreated?: (id: string) => void }) => void>(),
   completed: deferred<void>(),
   show: vi.fn<
     (
@@ -43,6 +45,15 @@ vi.mock("../components/ThreadGroupDialog", () => ({
   openThreadGroupDialog: vi.fn(),
   ungrouped: vi.fn(),
   useSetThreadGroups: () => vi.fn(),
+}));
+vi.mock("../components/workstreams/workstreamDialogs", () => ({
+  openWorkstreamDialog: state.openWorkstreamDialog,
+}));
+vi.mock("../lib/workstreamSupport", () => ({
+  readEnvironmentSupportsWorkstreams: () => true,
+  readEnvironmentWorkstreams: () => ({
+    "workstream-a": { name: "Billing", order: 0, createdAt: "2026-01-01T00:00:00.000Z" },
+  }),
 }));
 vi.mock("react", () => ({
   useCallback: (callback: unknown) => callback,
@@ -142,8 +153,8 @@ vi.mock("./useSettings", () => ({
 }));
 vi.mock("./useThreadActions", () => ({
   canTurnThreadIntoProject: () => false,
-  useThreadActions: () =>
-    Object.fromEntries(
+  useThreadActions: () => ({
+    ...Object.fromEntries(
       [
         "markThreadUnread",
         "settleThread",
@@ -162,6 +173,12 @@ vi.mock("./useThreadActions", () => ({
         },
       ]),
     ),
+    setThreadWorkstream: async (_target: unknown, workstreamId: string | null) => {
+      state.workstreamMoves.push(workstreamId);
+      recordEffect("set-workstream");
+      return AsyncResult.success(undefined);
+    },
+  }),
 }));
 
 import { registerSettleAndAdvance, registerSnoozeAndAdvance } from "../settleAndAdvance";
@@ -185,6 +202,8 @@ beforeEach(() => {
   state.granted = new Set(["primary"]);
   state.effects = [];
   state.latestRun = null;
+  state.workstreamMoves = [];
+  state.openWorkstreamDialog.mockReset();
   state.completed = deferred<void>();
   state.show.mockReset().mockResolvedValue(null);
 });
@@ -255,5 +274,24 @@ describe("thread menu snooze", () => {
     createMenu().openMenu(position);
     await state.completed.promise;
     expect(state.effects).toEqual(["snoozeThread"]);
+  });
+});
+
+describe("thread menu workstreams", () => {
+  it("moves the thread to the picked workstream", async () => {
+    state.granted.add("secondary");
+    state.show.mockResolvedValue("workstream:workstream-a");
+    createMenu().openMenu(position);
+    await state.completed.promise;
+    expect(state.workstreamMoves).toEqual(["workstream-a"]);
+  });
+
+  it("moves the thread into a workstream created from the menu, once it exists", async () => {
+    state.granted.add("secondary");
+    state.show.mockResolvedValue("workstream:new");
+    state.openWorkstreamDialog.mockImplementation((request) => request.onCreated?.("workstream-b"));
+    createMenu().openMenu(position);
+    await state.completed.promise;
+    expect(state.workstreamMoves).toEqual(["workstream-b"]);
   });
 });

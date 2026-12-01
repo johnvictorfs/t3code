@@ -3,7 +3,7 @@ import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { m } from "../i18n/messages";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
 import { attachSidebarTree } from "../lib/sidebarTree";
-import { type EnvironmentId, type ScopedProjectRef } from "@t3tools/contracts";
+import { type EnvironmentId, type ScopedProjectRef, type Workstreams } from "@t3tools/contracts";
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
 import {
   dropThreadContext,
@@ -142,7 +142,11 @@ import { useSidebarProjectGroups } from "../hooks/useSidebarProjectGroups";
 import { isCommandPaletteOpen, openCommandPalette } from "../commandPaletteBus";
 import { registerAdvanceToNextThread } from "../advanceToNextThread";
 import { registerSettleAndAdvance, registerSnoozeAndAdvance } from "../settleAndAdvance";
-import { resolveThreadActionProjectRef, startNewThreadFromContext } from "../lib/chatThreadActions";
+import {
+  resolveThreadActionProjectRef,
+  startNewThreadFromContext,
+  startNewThreadInWorkstream,
+} from "../lib/chatThreadActions";
 import { useClientSettings } from "../hooks/useSettings";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { useLocalStorage } from "../hooks/useLocalStorage";
@@ -202,6 +206,7 @@ import { popOutThread } from "../threadPopoutActions";
 import {
   applySidebarThreadDrop,
   groupSidebarThreadsByProject,
+  groupSidebarThreadsByWorkstream,
   sidebarFolderExpansionKeys,
   buildBulkTitleRegenerationContextMenuItem,
   buildBulkUnpinContextMenuItem,
@@ -297,6 +302,26 @@ import {
   sidebarFolderRowId,
 } from "./sidebar/SidebarProjectFolderHeader";
 import {
+  SidebarWorkstreamFolderHeader,
+  type SidebarWorkstreamFolderRef,
+} from "./sidebar/SidebarWorkstreamFolderHeader";
+import {
+  listWorkstreams,
+  moveWorkstreamId,
+  reorderWorkstreamsPatch,
+  resolveThreadWorkstream,
+  updateWorkstreamPatch,
+} from "@t3tools/client-runtime/state/workstreams";
+import {
+  isThreadWorkstreamAction,
+  readThreadWorkstreamMenuState,
+  runThreadWorkstreamAction,
+} from "../lib/threadWorkstreamMenu";
+import { serverEnvironment } from "../state/server";
+import { useAtomCommand } from "../state/use-atom-command";
+import { openWorkstreamDialog, openWorkstreamsManager } from "./workstreams/workstreamDialogs";
+import { showWorkstreamUndoToast } from "./workstreams/workstreamUndoToast";
+import {
   SidebarDragBoundary,
   SidebarSectionHeader,
   SidebarSectionPlaceholder,
@@ -332,6 +357,8 @@ function sameSidebarProviderEntries(
   }
   return true;
 }
+
+const EMPTY_WORKSTREAMS: Workstreams = {};
 
 // Resolve providers per environment because default instance ids collide across environments.
 export const sidebarProviderEntriesAtom = Atom.make((get) => {
@@ -480,6 +507,8 @@ function useSidebarThreads(input: {
   readonly departingThreadKey: string | null;
   // Set in boring mode: the project groups to fold active threads into, in order.
   readonly folderGroups: readonly SidebarProjectSnapshot[] | null;
+  // Each environment's workstreams. Their active threads sit in folders ahead of the rest.
+  readonly workstreamsByEnvironment: ReadonlyMap<EnvironmentId, Workstreams>;
   // Keeps folders with no active threads, so a project the user filtered to or pinned can start one.
   readonly keepEmptyFolders: (group: SidebarProjectSnapshot) => boolean;
 }) {
@@ -494,6 +523,7 @@ function useSidebarThreads(input: {
     routeRowThreadKey,
     departingThreadKey,
     folderGroups,
+    workstreamsByEnvironment,
     keepEmptyFolders: keepEmpty,
   } = input;
   const shelfRouteThreadKey = routeRowThreadKey === departingThreadKey ? null : routeRowThreadKey;
@@ -582,10 +612,28 @@ function useSidebarThreads(input: {
     visibleSnoozedThreads,
     visibleWorkingThreads,
   } = shelves;
+  // Workstream folders take their threads first; project folders and the flat list get the rest.
+  const { folders: workstreamGroups, ungrouped: ungroupedActiveThreads } =
+    groupSidebarThreadsByWorkstream(activeThreads, workstreamsByEnvironment);
+  const workstreamFolders = workstreamGroups.map((folder) => {
+    const collapsed = !resolveProjectExpanded(projectExpandedById, [folder.key]);
+    return {
+      folder,
+      collapsed,
+      // A closed folder still shows the open thread, and hints at the rest.
+      threads: collapsed ? routeThreadOnly(folder.threads, routeRowThreadKey) : folder.threads,
+      hiddenThreads: collapsed
+        ? folder.threads.filter((thread) => threadShellKey(thread) !== routeRowThreadKey)
+        : EMPTY_THREADS,
+    };
+  });
+  const workstreamFolderThreadKeys = new Set(
+    workstreamGroups.flatMap((folder) => folder.threads.map(threadShellKey)),
+  );
   const projectFolders =
     folderGroups === null
       ? null
-      : groupSidebarThreadsByProject(folderGroups, activeThreads, keepEmpty).map((folder) => {
+      : groupSidebarThreadsByProject(folderGroups, ungroupedActiveThreads, keepEmpty).map((folder) => {
           const collapsed = !resolveProjectExpanded(
             projectExpandedById,
             sidebarFolderExpansionKeys(folder.group),
@@ -611,8 +659,9 @@ function useSidebarThreads(input: {
         });
   const orderedThreads = [
     ...pinnedThreads,
+    ...workstreamFolders.flatMap((entry) => entry.threads),
     ...(projectFolders === null
-      ? activeThreads
+      ? ungroupedActiveThreads
       : projectFolders.flatMap((folder) => folder.threads)),
     ...visibleWorkingThreads,
     ...visibleSnoozedThreads,
@@ -653,6 +702,11 @@ function useSidebarThreads(input: {
     toggleSnoozedShelf: () => setSnoozedShelfExpanded((value) => !value),
     workingShelfExpanded,
     toggleWorkingShelf: () => setWorkingShelfExpanded((value) => !value),
+    workstreamFolders,
+    workstreamFolderThreadKeys,
+    toggleWorkstreamFolder: (folder: SidebarWorkstreamFolderRef) => {
+      setProjectExpanded([folder.key], !resolveProjectExpanded(projectExpandedById, [folder.key]));
+    },
     projectFolders,
     toggleProjectFolder: (group: SidebarProjectSnapshot) => {
       const keys = sidebarFolderExpansionKeys(group);
@@ -997,6 +1051,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     unpinThread,
     confirmAndUnpinThread,
     requestThreadGroupUnpinConfirmation,
+    setThreadWorkstream,
     turnThreadIntoProject,
     reorderPinnedThread,
     reorderActiveThread,
@@ -1112,6 +1167,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const dragCarriedRef = useRef<{ height: number; contentHeight: number } | null>(null);
   const listMotionRef = useRef<ReturnType<typeof createSidebarListMotion> | null>(null);
   const shiftGuardRef = useRef<ReturnType<typeof createSidebarShiftGuard> | null>(null);
+  // The folder a dragged thread would join; "" while it would leave its folder instead.
+  const [workstreamDropKey, setWorkstreamDropKey] = useState<string | null>(null);
   const [dragState, setDragState] = useState<{
     readonly activeKey: string;
     readonly activeSection: SidebarSection;
@@ -1345,6 +1402,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     },
   );
 
+  const workstreamsByEnvironment = new Map(
+    [...serverConfigs].map(([environmentId, config]) => [
+      environmentId,
+      config.settings.workstreams,
+    ]),
+  );
   const {
     pinnedThreads,
     draggableThreadKeys,
@@ -1365,6 +1428,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     toggleSnoozedShelf,
     workingShelfExpanded,
     toggleWorkingShelf,
+    workstreamFolders,
+    workstreamFolderThreadKeys,
+    toggleWorkstreamFolder,
     projectFolders,
     toggleProjectFolder,
     toggleProjectFolderShowAll,
@@ -1396,6 +1462,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           [...scopeGroups, ...projectGroups.filter((project) => project.archived)]
         : scopedProjectGroups
       : null,
+    workstreamsByEnvironment,
     keepEmptyFolders: (group) =>
       scopedProjectGroups.length > 0 || (group.pinned && !group.archived),
   });
@@ -1527,6 +1594,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const orderedThreadKeysRef = useRef(orderedThreadKeys);
   // Read changing maps/sets through refs so streamed events preserve row callbacks.
   const threadByKeyRef = useRef(threadByKey);
+  const workstreamFoldersRef = useRef(workstreamFolders);
   const settledThreadKeysRef = useRef(settledThreadKeys);
   const snoozedThreadKeysRef = useRef(snoozedThreadKeys);
 
@@ -1899,6 +1967,35 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     projectFolders !== null ||
     dragState?.contextDrag === true ||
     dragState?.activeSection === "working";
+  // The drag projection stacks rows as one flat list and knows nothing of folder headers, so with
+  // workstream folders on screen rows stay put and the folders themselves are the drop targets.
+  const workstreamDragMode = !isContextDrag && workstreamFolders.length > 0;
+  const resolveWorkstreamDrop = (
+    activeKey: string,
+    overId: string,
+  ):
+    | { readonly kind: "folder"; readonly folder: SidebarWorkstreamFolderRef }
+    | {
+        readonly kind: "ungroup";
+      }
+    | null => {
+    const dragged = threadByKey.get(activeKey);
+    if (dragged === undefined || overId === activeKey) return null;
+    const over = workstreamFolders.find(
+      (entry) =>
+        entry.folder.key === overId ||
+        entry.folder.threads.some((thread) => threadShellKey(thread) === overId),
+    );
+    if (over !== undefined) {
+      // Workstreams belong to one environment, and dropping a thread on its own folder is a no-op.
+      const movable =
+        over.folder.environmentId === dragged.environmentId &&
+        over.folder.id !== dragged.workstreamId;
+      return movable ? { kind: "folder", folder: over.folder } : null;
+    }
+    const inFolder = workstreamFolderThreadKeys.has(activeKey);
+    return inFolder && sectionByThreadKey.get(overId) === "active" ? { kind: "ungroup" } : null;
+  };
   const dragTargetSection = isContextDrag ? null : (dragState?.targetSection ?? null);
   const finishThreadDrag = (started: boolean) => {
     dragSensorRef.current = null;
@@ -1910,6 +2007,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     if (started) {
       listMotionRef.current?.release(scroll && !scroll.outside ? scroll.labelHeight : 0);
       setDragState(null);
+      setWorkstreamDropKey(null);
     }
   };
   const attachDragSensor = (sensor: SidebarPointerSensor) => {
@@ -2055,6 +2153,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes committed list data to refs read by stable drag and sweep callbacks
   useLayoutEffect(() => {
     projectGroupsRef.current = projectGroups;
+    workstreamFoldersRef.current = workstreamFolders;
     orderedThreadKeysRef.current = orderedThreadKeys;
     threadByKeyRef.current = threadByKey;
     settledThreadKeysRef.current = settledThreadKeys;
@@ -2325,7 +2424,19 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const pinnedRows = rowsOf(pinnedThreads, "pinned");
     items.push(...pinnedRows);
     items.push({ kind: "marker", marker: "pinned-divider" });
-    const activeRows = rowsOf(activeThreads, "active");
+    // Workstream folders draw their rows first, and drag sorting needs items in drawn order.
+    const activeRows = rowsOf(
+      [
+        ...workstreamFolders.flatMap((entry) => entry.folder.threads),
+        ...activeThreads.filter(
+          (thread) =>
+            !workstreamFolderThreadKeys.has(
+              scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)),
+            ),
+        ),
+      ],
+      "active",
+    );
     items.push({ kind: "marker", marker: "active-placeholder" });
     items.push(...activeRows);
     if (workingThreads.length > 0) {
@@ -2385,6 +2496,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       )
       .join("\n") ?? "",
     draftIds.join("\n"),
+    workstreamFolders.map((entry) => `${entry.folder.key}:${entry.threads.length}`).join("\n"),
   ].join("\0");
   const listMotionAnimate = dragState === null && sidebarListItems.length + draftIds.length > 0;
   // Cache on both fields so layout-key changes trigger the effect even when animate is unchanged.
@@ -2405,6 +2517,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     listMotionRef.current?.update(listMotionPass.animate && shelvesUnchanged);
   }, [listMotionPass, shelfLayoutKey]);
   const handleThreadDragOver = (event: DragOverEvent) => {
+    if (workstreamDragMode) {
+      const drop =
+        event.over === null
+          ? null
+          : resolveWorkstreamDrop(String(event.active.id), String(event.over.id));
+      setWorkstreamDropKey(drop === null ? null : drop.kind === "folder" ? drop.folder.key : "");
+    }
     const target = event.over
       ? resolveSidebarDropTarget(sidebarListItems, String(event.active.id), String(event.over.id))
       : null;
@@ -2525,15 +2644,52 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     }
     return { target, thread, source, group, plan };
   };
-  const dndCollisionDetection =
-    draggedKey === undefined
-      ? createSidebarCollisionDetection(() => true)
-      : createSidebarCollisionDetection((id) => planDrop(draggedKey, id) !== null, {
-          items: sidebarListItems,
-          activationY: dragActivationY ?? null,
-        });
+  const dndCollisionDetection = (() => {
+    if (draggedKey === undefined) {
+      return createSidebarCollisionDetection(() => true);
+    }
+    if (workstreamDragMode) {
+      // Rows do not move in this mode, so the section labels and their pointer tracking are off.
+      return createSidebarCollisionDetection(
+        (id) =>
+          resolveWorkstreamDrop(draggedKey, id) !== null ||
+          resolveSidebarDropTarget(sidebarListItems, draggedKey, id)?.section === "settled",
+      );
+    }
+    return createSidebarCollisionDetection((id) => planDrop(draggedKey, id) !== null, {
+      items: sidebarListItems,
+      activationY: dragActivationY ?? null,
+    });
+  })();
   const handleThreadDragEnd = (event: DragEndEvent) => {
     if (projectFolders !== null) return;
+    setWorkstreamDropKey(null);
+    if (workstreamDragMode) {
+      const draggedId = String(event.active.id);
+      const dragged = threadByKey.get(draggedId);
+      const drop =
+        event.over === null ? null : resolveWorkstreamDrop(draggedId, String(event.over.id));
+      if (dragged !== undefined && drop !== null) {
+        if (!checkThreadOperations([dragged])) return;
+        const draggedRef = scopeThreadRef(dragged.environmentId, dragged.id);
+        void runThreadWorkstreamAction({
+          action: drop.kind === "folder" ? `workstream:${drop.folder.id}` : "workstream:none",
+          threadRef: draggedRef,
+          setThreadWorkstream,
+        });
+        // A settled thread dropped on a folder would stay in the Settled shelf and look unmoved.
+        if (drop.kind === "folder" && dragged.settledOverride === "settled") {
+          attemptUnsettle(draggedRef);
+        }
+        return;
+      }
+      // Besides folders, only the Settled shelf takes drops while rows stay put.
+      const section =
+        event.over === null
+          ? null
+          : resolveSidebarDropTarget(sidebarListItems, draggedId, String(event.over.id))?.section;
+      if (section !== "settled") return;
+    }
     // dnd-kit publishes `over` in an effect, one commit behind the measured collisions.
     const overId = event.collisions?.[0]?.id ?? event.over?.id;
     const planned = overId === undefined ? null : planDrop(String(event.active.id), String(overId));
@@ -2788,6 +2944,220 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       );
     }
   };
+
+  const updateWorkstreamSettings = useAtomCommand(
+    serverEnvironment.updateSettings,
+    "workstream update",
+  );
+  const startThreadInWorkstreamFolder = useStableCallback((folder: SidebarWorkstreamFolderRef) => {
+    if (isMobile) setOpenMobile(false);
+    const folderThreads =
+      workstreamFoldersRef.current.find((entry) => entry.folder.key === folder.key)?.folder
+        .threads ?? [];
+    // The project the workstream was last working in, since a workstream spans several.
+    const latest = folderThreads.reduce<EnvironmentThreadShell | null>(
+      (best, thread) => (best === null || thread.updatedAt > best.updatedAt ? thread : best),
+      null,
+    );
+    if (latest === null) return;
+    void startNewThreadInWorkstream(handleNewThread, {
+      environmentId: folder.environmentId,
+      workstreamId: folder.id,
+      projectRef: scopeProjectRef(latest.environmentId, latest.projectId),
+    });
+  });
+  const editWorkstreamFolder = useStableCallback((folder: SidebarWorkstreamFolderRef) => {
+    openWorkstreamDialog({ environmentId: folder.environmentId, workstreamId: folder.id });
+  });
+  const handleWorkstreamFolderContextMenu = useStableCallback(
+    (
+      folder: SidebarWorkstreamFolderRef,
+      position: { x: number; y: number },
+      source: ContextMenuSource,
+    ) => {
+      const api = readLocalApi();
+      if (!api) return;
+      void (async () => {
+        const folderThreads =
+          workstreamFoldersRef.current.find((entry) => entry.folder.key === folder.key)?.folder
+            .threads ?? [];
+        const threadKeys = folderThreads.map((thread) =>
+          scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)),
+        );
+        const settlingThreads = folderThreads.filter(
+          (thread) => thread.settledOverride !== "settled",
+        );
+        const environmentWorkstreams =
+          workstreamsByEnvironment.get(folder.environmentId) ?? EMPTY_WORKSTREAMS;
+        const orderedIds = listWorkstreams(environmentWorkstreams).map((entry) => entry.id);
+        // Move past the folders on screen: a workstream with no open threads has no folder, and
+        // swapping places with one would look like nothing happened.
+        const visibleIds = workstreamFoldersRef.current
+          .filter((entry) => entry.folder.environmentId === folder.environmentId)
+          .map((entry) => entry.folder.id);
+        const visibleIndex = visibleIds.indexOf(folder.id);
+        const folderAbove = visibleIndex > 0 ? visibleIds[visibleIndex - 1] : undefined;
+        const folderBelow = visibleIndex >= 0 ? visibleIds[visibleIndex + 1] : undefined;
+        const menuOpenedAt = new Date();
+        const canSnoozeAll = folderThreads.every(
+          (thread) =>
+            serverConfigs.has(thread.environmentId) &&
+            canSnooze(thread, { now: menuOpenedAt.toISOString() }),
+        );
+        const snoozePresets = resolveSnoozePresets(
+          menuOpenedAt,
+          timestampFormat,
+          folder.environmentId,
+        );
+        const count = folderThreads.length;
+        const clicked = await settlePromise(() =>
+          api.contextMenu.show(
+            [
+              { id: "new-thread", label: gt("New thread") },
+              { id: "edit", label: gt("Edit workstream…"), icon: "settings" },
+              {
+                id: "settle",
+                label: gt("Settle all ({count})", { count }),
+                separatorBefore: true,
+                disabled: settlingThreads.length === 0 || !canOperateThreads(settlingThreads, true),
+              },
+              ...(canSnoozeAll
+                ? [
+                    {
+                      id: "snooze",
+                      label: gt("Snooze all ({count})", { count }),
+                      disabled: !canOperateThreads(folderThreads, true),
+                      children: [
+                        ...snoozePresets.map((preset) => ({
+                          id: `snooze:${preset.id}`,
+                          label: preset.label,
+                          detail: preset.whenLabel,
+                        })),
+                        {
+                          id: "snooze:custom",
+                          label: gt("Custom…"),
+                          separatorBefore: snoozePresets.length > 0,
+                        },
+                      ],
+                    },
+                  ]
+                : []),
+              {
+                id: "move-up",
+                label: gt("Move up"),
+                separatorBefore: true,
+                disabled: folderAbove === undefined,
+              },
+              {
+                id: "move-down",
+                label: gt("Move down"),
+                disabled: folderBelow === undefined,
+              },
+              { id: "archive", label: gt("Archive workstream"), separatorBefore: true },
+              { id: "manage", label: gt("Manage workstreams…") },
+            ],
+            position,
+            source,
+          ),
+        );
+        if (clicked._tag === "Failure" || clicked.value === null) return;
+        const choice = clicked.value;
+        if (choice === "new-thread") {
+          startThreadInWorkstreamFolder(folder);
+          return;
+        }
+        if (choice === "edit") {
+          openWorkstreamDialog({ environmentId: folder.environmentId, workstreamId: folder.id });
+          return;
+        }
+        if (choice === "settle") {
+          if (!checkThreadOperations(settlingThreads, true)) return;
+          // Not settleThreads: it only knows drawn rows, and a closed folder hides most of its own.
+          const coSettlingKeys = new Set(threadKeys);
+          for (const thread of settlingThreads) {
+            attemptSettle(scopeThreadRef(thread.environmentId, thread.id), { coSettlingKeys });
+          }
+          return;
+        }
+        if (choice.startsWith("snooze:")) {
+          if (!checkThreadOperations(folderThreads, true)) return;
+          const preset =
+            choice === "snooze:custom"
+              ? await requestCustomSnooze()
+              : pickSnoozePreset(
+                  snoozePresets,
+                  choice.slice("snooze:".length),
+                  timestampFormat,
+                  folder.environmentId,
+                );
+          if (!preset) return;
+          const coSnoozingKeys = new Set(threadKeys);
+          const outcomes = await Promise.all(
+            folderThreads.map((thread) =>
+              performSnooze(scopeThreadRef(thread.environmentId, thread.id), preset, {
+                coSnoozingKeys,
+              }),
+            ),
+          );
+          const failure = outcomes.find((outcome) => outcome.status === "failure");
+          if (failure?.status === "failure") {
+            toastManager.add(
+              stackedThreadToast({
+                type: "error",
+                title: gt("Failed to snooze threads"),
+                description: thrownErrorMessage(failure.error, m) ?? gt("An error occurred."),
+              }),
+            );
+          }
+          return;
+        }
+        if (choice === "move-up" || choice === "move-down") {
+          const neighbor = choice === "move-up" ? folderAbove : folderBelow;
+          if (neighbor === undefined) return;
+          void updateWorkstreamSettings({
+            environmentId: folder.environmentId,
+            input: {
+              patch: reorderWorkstreamsPatch(
+                moveWorkstreamId(orderedIds, folder.id, orderedIds.indexOf(neighbor)),
+                environmentWorkstreams,
+              ),
+            },
+          });
+          return;
+        }
+        if (choice === "manage") {
+          openWorkstreamsManager();
+          return;
+        }
+        if (choice === "archive") {
+          const result = await updateWorkstreamSettings({
+            environmentId: folder.environmentId,
+            input: {
+              patch: updateWorkstreamPatch(
+                { id: folder.id, workstream: folder.workstream },
+                { archivedAt: new Date().toISOString() },
+              ),
+            },
+          });
+          if (result._tag !== "Success") return;
+          showWorkstreamUndoToast({
+            title: gt("Workstream archived"),
+            workstreamName: folder.workstream.name,
+            onUndo: () =>
+              void updateWorkstreamSettings({
+                environmentId: folder.environmentId,
+                input: {
+                  patch: updateWorkstreamPatch(
+                    { id: folder.id, workstream: folder.workstream },
+                    { archivedAt: null },
+                  ),
+                },
+              }),
+          });
+        }
+      })();
+    },
+  );
 
   const handleMultiSelectContextMenu = useStableCallback(
     async (position: { x: number; y: number }, source: ContextMenuSource) => {
@@ -3155,6 +3525,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         );
         // The menu item the user reads decides the action, also when the pop-out closes meanwhile.
         const wasPoppedOut = isThreadPoppedOut(threadRef);
+        const threadProjectGroup =
+          projectGroupsRef.current.find((project) =>
+            project.memberProjectRefs.some(
+              (projectRef) =>
+                projectRef.environmentId === thread.environmentId &&
+                projectRef.projectId === thread.projectId,
+            ),
+          ) ?? null;
+        const workstreamMenuState = readThreadWorkstreamMenuState({
+          environmentId: thread.environmentId,
+          workstreamId: thread.workstreamId,
+        });
         const clicked = await settlePromise(() =>
           api.contextMenu.show(
             buildSidebarThreadMenuItems({
@@ -3197,12 +3579,21 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               },
               snoozePresets,
               confirmsDelete: confirmThreadDelete,
+              ...(workstreamMenuState ? { workstreams: workstreamMenuState } : {}),
             }),
             position,
             source,
           ),
         );
         if (clicked._tag === "Failure" || clicked.value === null) return;
+        if (isThreadWorkstreamAction(clicked.value)) {
+          await runThreadWorkstreamAction({
+            action: clicked.value,
+            threadRef,
+            setThreadWorkstream,
+          });
+          return;
+        }
         if (
           threadActionRequiresOperate(clicked.value) &&
           !checkThreadOperations([thread], isThreadTriageAction(clicked.value))
@@ -3691,7 +4082,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             >
               <SidebarSortableContext
                 items={sidebarListItems}
-                enabled={!isContextDrag}
+                enabled={!isContextDrag && !workstreamDragMode}
                 settledOrder={draggedSettledOrder}
                 settledExpanded={settledShelfExpanded}
                 settledVisibleCount={settledVisibleCount}
@@ -3723,8 +4114,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     const renderThreadRow = (
                       thread: EnvironmentThreadShell,
                       section: SidebarSection,
-                      // The tree row of the project folder this row sits in.
+                      // The tree row of the folder this row sits in.
                       folderRow?: string,
+                      // Rows of a workstream folder name their project, since the folder mixes them.
+                      inWorkstreamFolder = false,
                     ) => {
                       const threadKey = scopedThreadKey(
                         scopeThreadRef(thread.environmentId, thread.id),
@@ -3735,7 +4128,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       const rowVariant = outline
                         ? "outline"
                         : folderRow
-                          ? folderRowsMultiline
+                          ? folderRowsMultiline || inWorkstreamFolder
                             ? "folder-multiline"
                             : "folder"
                           : isCard
@@ -3826,6 +4219,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               `${thread.environmentId}:${thread.projectId}`,
                             ) ?? null
                           }
+                          workstreamName={
+                            inWorkstreamFolder
+                              ? null
+                              : (resolveThreadWorkstream(
+                                  thread,
+                                  workstreamsByEnvironment.get(thread.environmentId),
+                                )?.workstream.name ?? null)
+                          }
+                          projectInMetaLine={inWorkstreamFolder}
                           providerEntryByInstanceId={
                             providerEntriesByEnvironment.get(thread.environmentId) ??
                             EMPTY_PROVIDER_ENTRIES
@@ -3852,7 +4254,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       );
                     };
                     const from =
-                      isContextDrag || draggedOutline ? null : (dragState?.activeSection ?? null);
+                      isContextDrag || draggedOutline || workstreamDragMode
+                        ? null
+                        : (dragState?.activeSection ?? null);
                     const items: ReactNode[] = [
                       <SidebarDraftBlock
                         key="draft-sessions"
@@ -3957,9 +4361,44 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       if (item.kind === "thread") {
                         // Folders draw active rows in their own place below.
                         if (projectFolders !== null && item.section === "active") continue;
+                        if (item.section === "active" && workstreamFolderThreadKeys.has(item.key)) {
+                          continue;
+                        }
                         if (!item.hidden)
                           items.push(renderThreadRow(threadByKey.get(item.key)!, item.section));
                         continue;
+                      }
+                      if (item.marker === "active-placeholder") {
+                        for (const entry of workstreamFolders) {
+                          items.push(
+                            <SidebarWorkstreamFolderHeader
+                              key={entry.folder.key}
+                              folder={entry.folder}
+                              environmentLabel={
+                                environmentLabelById.size > 1
+                                  ? (environmentLabelById.get(entry.folder.environmentId) ?? null)
+                                  : null
+                              }
+                              collapsed={entry.collapsed}
+                              hiddenThreads={entry.hiddenThreads}
+                              isDropTarget={workstreamDropKey === entry.folder.key}
+                              onToggle={toggleWorkstreamFolder}
+                              onNewThread={startThreadInWorkstreamFolder}
+                              onEdit={editWorkstreamFolder}
+                              onContextMenu={handleWorkstreamFolderContextMenu}
+                            />,
+                          );
+                          for (const thread of entry.threads) {
+                            items.push(
+                              renderThreadRow(
+                                thread,
+                                "active",
+                                sidebarFolderRowId(entry.folder.key),
+                                true,
+                              ),
+                            );
+                          }
+                        }
                       }
                       if (projectFolders !== null && item.marker === "active-placeholder") {
                         for (const folder of projectFolders) {

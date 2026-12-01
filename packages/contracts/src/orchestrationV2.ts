@@ -47,6 +47,7 @@ import {
   ThreadId,
   TrimmedNonEmptyString,
   TurnItemId,
+  WorkstreamId,
 } from "./baseSchemas.ts";
 import { AuthMcpClientAccess } from "./auth.ts";
 import { ChatAttachment } from "./chatAttachment.ts";
@@ -639,6 +640,8 @@ export const OrchestrationV2AppThread = Schema.Struct({
   group: Schema.optional(Schema.NullOr(ThreadGroup)),
   /** MCP servers and skills this thread switches on or off. Absent: tools follow settings. */
   toolOverrides: Schema.optional(ThreadToolOverrides),
+  /** The workstream folder the thread belongs to. Absent or null is ungrouped, as is an id with no workstream. */
+  workstreamId: Schema.optional(Schema.NullOr(WorkstreamId)),
   lastVisitedAt: Schema.NullOr(Schema.DateTimeUtc).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
@@ -2431,6 +2434,7 @@ export const OrchestrationV2DomainEvent = Schema.Union([
       "thread.active-reordered",
       "thread.tags-updated",
       "thread.tool-overrides-updated",
+      "thread.workstream-updated",
       "thread.visited",
       "thread.marked-unread",
       "thread.metadata-updated",
@@ -2710,6 +2714,8 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   group: Schema.optional(Schema.NullOr(ThreadGroup)),
   /** MCP servers and skills this thread switches on or off. Absent: tools follow settings. */
   toolOverrides: Schema.optional(ThreadToolOverrides),
+  /** The workstream folder the thread belongs to. Absent or null is ungrouped, as is an id with no workstream. */
+  workstreamId: Schema.optional(Schema.NullOr(WorkstreamId)),
   lastVisitedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   opens: Schema.optional(LenientThreadOpens),
   titleRegeneration: Schema.optional(
@@ -3548,6 +3554,7 @@ export const OrchestrationV2DomainEventJson = Schema.Union([
       "thread.active-reordered",
       "thread.tags-updated",
       "thread.tool-overrides-updated",
+      "thread.workstream-updated",
       "thread.visited",
       "thread.marked-unread",
       "thread.pull-request-synced",
@@ -3712,6 +3719,7 @@ export const OrchestrationV2Command = Schema.Union([
     toolOverrides: Schema.optional(ThreadToolOverrides),
     /** The group the new thread starts in. Ignored while Thread groups is off. */
     group: Schema.optional(ThreadGroup),
+    workstreamId: Schema.optional(WorkstreamId),
     /** Only the server sets this; a client's thread.create never carries one. */
     linkOrigin: Schema.optional(OrchestrationV2LinkOrigin),
     /** Only the server sets this, with `linkOrigin`, for a linked environment's delegated task. */
@@ -3847,6 +3855,13 @@ export const OrchestrationV2Command = Schema.Union([
     commandId: CommandId,
     threadId: ThreadId,
     toolOverrides: ThreadToolOverrides,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("thread.workstream.set"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    /** Null moves the thread out of its workstream. */
+    workstreamId: Schema.NullOr(WorkstreamId),
   }),
   Schema.Struct({
     type: Schema.Literal("thread.pin.reorder"),
@@ -4658,6 +4673,8 @@ export const OrchestrationV2ThreadLaunchInput = Schema.Struct({
   projectId: ProjectId,
   title: TrimmedNonEmptyString,
   generateTitle: Schema.optional(Schema.Boolean),
+  /** The workstream the new thread joins. Ignored when the launch reuses an existing thread. */
+  workstreamId: Schema.optional(WorkstreamId),
   modelSelection: ModelSelection,
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode,

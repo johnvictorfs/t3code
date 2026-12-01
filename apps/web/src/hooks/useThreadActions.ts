@@ -15,6 +15,7 @@ import {
   EnvironmentId,
   type ScopedThreadRef,
   ThreadId,
+  type WorkstreamId,
   sessionGrantsScope,
 } from "@t3tools/contracts";
 import { resolveWorktreeCleanup } from "@t3tools/shared/projectSettings";
@@ -44,6 +45,7 @@ import {
 } from "../lib/archivedThreadsState";
 import { releaseComposerDraftUploads } from "../lib/composerDraftUploads";
 import { announce } from "../lib/announce";
+import { readEnvironmentSupportsWorkstreams } from "../lib/workstreamSupport";
 import { m } from "../i18n/messages";
 import { readLocalApi } from "../localApi";
 import {
@@ -199,6 +201,18 @@ export class ThreadActiveReorderUnsupportedError extends Schema.TaggedError<Thre
   }
 }
 
+export class ThreadWorkstreamUnsupportedError extends Schema.TaggedError<ThreadWorkstreamUnsupportedError>()(
+  "ThreadWorkstreamUnsupportedError",
+  {
+    environmentId: EnvironmentId,
+    threadId: ThreadId,
+  },
+) {
+  override get message(): string {
+    return m(msg("Update this environment's server to use workstreams."));
+  }
+}
+
 async function requestThreadUnpinConfirmation(input: {
   enabled: boolean;
   message: string;
@@ -334,6 +348,9 @@ export function useThreadActions() {
     reportFailure: false,
   });
   const reorderActiveThreadMutation = useOrchestrationCommand(threadEnvironment.reorderActive, {
+    reportFailure: false,
+  });
+  const setThreadWorkstreamMutation = useOrchestrationCommand(threadEnvironment.setWorkstream, {
     reportFailure: false,
   });
   const snoozeThreadMutation = useOrchestrationCommand(
@@ -1077,6 +1094,27 @@ export function useThreadActions() {
     });
   };
 
+  /** Null takes the thread out of its workstream. */
+  const setThreadWorkstream = async (
+    target: ScopedThreadRef,
+    workstreamId: WorkstreamId | null,
+  ) => {
+    if (!readEnvironmentSupportsWorkstreams(target.environmentId)) {
+      return AsyncResult.failure(
+        Cause.fail(
+          new ThreadWorkstreamUnsupportedError({
+            environmentId: target.environmentId,
+            threadId: target.threadId,
+          }),
+        ),
+      );
+    }
+    return setThreadWorkstreamMutation({
+      environmentId: target.environmentId,
+      input: { threadId: target.threadId, workstreamId },
+    });
+  };
+
   const unsnoozeThread = async (target: ScopedThreadRef) => {
     if (!readEnvironmentServerConfigLoaded(target.environmentId)) {
       return AsyncResult.failure(
@@ -1216,6 +1254,7 @@ export function useThreadActions() {
     requestThreadGroupUnpinConfirmation,
     reorderPinnedThread,
     reorderActiveThread,
+    setThreadWorkstream,
     markThreadUnread,
     setThreadAutoSettle,
     turnThreadIntoProject: (target: ScopedThreadRef) =>

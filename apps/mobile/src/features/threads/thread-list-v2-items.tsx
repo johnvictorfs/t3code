@@ -384,10 +384,15 @@ const LEGACY_MENU_ACTIONS: UnresolvedMenuAction[] = [
 function ThreadListV2Section(props: {
   readonly label: string;
   readonly pane?: "screen" | "sidebar";
+  readonly environment?: {
+    readonly label: string;
+    readonly machine: EnvironmentMachineKind | undefined;
+  };
 }) {
   const sidebarPane = props.pane === "sidebar";
   return (
     <View
+      accessibilityRole="header"
       className={cn("mb-1.5 mt-4 flex-row items-center gap-2.5", sidebarPane ? "px-3" : "px-5")}
     >
       <Text
@@ -398,6 +403,28 @@ function ThreadListV2Section(props: {
       >
         {props.label}
       </Text>
+      {props.environment ? (
+        <View className="min-w-0 shrink flex-row items-center gap-1">
+          {props.environment.machine ? (
+            <EnvironmentMachineSymbol
+              kind={props.environment.machine}
+              size={12}
+              tintColorClassName={
+                sidebarPane ? "accent-drawer-foreground-muted" : "accent-foreground-muted"
+              }
+            />
+          ) : null}
+          <Text
+            className={cn(
+              "shrink text-xs",
+              sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-tertiary",
+            )}
+            numberOfLines={1}
+          >
+            {props.environment.label}
+          </Text>
+        </View>
+      ) : null}
       <View className={cn("h-px flex-1", sidebarPane ? "bg-drawer-border" : "bg-border")} />
     </View>
   );
@@ -705,6 +732,26 @@ export function renderThreadListV2ProjectFolderRow(input: {
     />
   );
 }
+export const ThreadListV2WorkstreamFolderHeader = memo(
+  function ThreadListV2WorkstreamFolderHeader(props: {
+    readonly name: string;
+    readonly environmentLabel: string | null;
+    readonly environmentMachine: EnvironmentMachineKind | undefined;
+    readonly pane?: "screen" | "sidebar";
+  }) {
+    return (
+      <ThreadListV2Section
+        label={props.name}
+        pane={props.pane}
+        environment={
+          props.environmentLabel === null
+            ? undefined
+            : { label: props.environmentLabel, machine: props.environmentMachine }
+        }
+      />
+    );
+  },
+);
 
 export const ThreadListV2ShowMoreRow = memo(function ThreadListV2ShowMoreRow(props: {
   readonly pane?: "screen" | "sidebar";
@@ -1085,6 +1132,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   readonly project: EnvironmentProject | null;
   /** Projects whose icons the row tries, in order, when its own checkout has none. */
   readonly projectIconFallbacks: ReadonlyArray<EnvironmentProject> | undefined;
+  /** The workstream or project name a row shows beside its metadata. */
+  readonly contextLabel?: string | null;
   readonly providers: ReadonlyArray<ThreadListProvider> | undefined;
   readonly providerInstance: ThreadRowProviderInstance | null;
   readonly environmentLabel: string | null;
@@ -1196,6 +1245,9 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         showBadge: providerInstance.showBadge,
       })
     : null;
+  const slimSecondaryLabel = [props.contextLabel, providerNameLabel]
+    .filter((part) => part)
+    .join("  ·  ");
   const livePr = useThreadPr(props.preview ? null : thread);
   const pr = props.preview ? presentThreadLinkedPullRequests(thread.pullRequests, m) : livePr;
   const prBadgeLabel = pr ? resolveThreadPrBadgeAction(pr, m).accessibilityLabel : null;
@@ -1269,6 +1321,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       timeLabel,
       snoozeWakeLabel: snoozedRow && !pendingSync ? snoozeWakeLabelText : undefined,
       providerNameLabel,
+      contextLabel: props.contextLabel ?? null,
       hasQueuedMessages: props.hasQueuedMessages === true,
       regeneratingTitle: isRegeneratingTitle,
     },
@@ -1860,6 +1913,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         : null,
     environmentLabel: props.environmentLabel,
     environmentMachine: props.environmentMachine,
+    contextLabel: props.contextLabel ?? null,
     agents: providerInstance
       ? {
           instance: providerInstance,
@@ -2206,7 +2260,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
             >
               {thread.title}
             </Text>
-            {!inFolder && providerNameLabel ? (
+            {!inFolder && slimSecondaryLabel ? (
               <Text
                 className={cn(
                   "text-xs",
@@ -2217,7 +2271,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
                 ellipsizeMode="middle"
                 numberOfLines={1}
               >
-                {providerNameLabel}
+                {slimSecondaryLabel}
               </Text>
             ) : null}
             {props.searchMatch ? (
@@ -2397,6 +2451,8 @@ export interface ThreadRowItemContent {
   readonly pullRequestAction?: { readonly label: string; readonly onPress: () => void } | null;
   readonly environmentLabel: string | null;
   readonly environmentMachine?: EnvironmentMachineKind | undefined;
+  /** The workstream or project name that stands in for the project name. */
+  readonly contextLabel?: string | null;
   readonly agents: {
     readonly instance: ThreadRowProviderInstance;
     readonly iconUrl: string | null | undefined;
@@ -2484,12 +2540,14 @@ export function threadRowItemNode(
         </View>
       );
     }
-    case "projectName":
-      return project ? (
+    case "projectName": {
+      const label = content.contextLabel ?? project?.title;
+      return label ? (
         <Text className={cn("text-xs", tone.text)} numberOfLines={1}>
-          {project.title}
+          {label}
         </Text>
       ) : null;
+    }
     case "environment":
       return content.environmentLabel ? (
         <View className="min-w-0 flex-row items-center gap-1">

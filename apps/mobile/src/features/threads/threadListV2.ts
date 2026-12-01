@@ -55,7 +55,12 @@ import {
   resolveThreadActivityTimestamp,
   sortPinnedThreadsByOrderKey,
 } from "@t3tools/client-runtime/state/thread-sort";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import {
+  resolveFolderWorkstream,
+  resolveThreadWorkstream,
+  type WorkstreamEntry,
+} from "@t3tools/client-runtime/state/workstreams";
+import type { EnvironmentId, ProjectId, WorkstreamId, Workstreams } from "@t3tools/contracts";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 
 import type { ThreadListProvider } from "../../state/thread-list-environments";
@@ -281,6 +286,7 @@ export function threadListV2RowAccessibilityLabel(
     readonly timeLabel: string;
     readonly snoozeWakeLabel: string | undefined;
     readonly providerNameLabel: string | null;
+    readonly contextLabel?: string | null;
     readonly hasQueuedMessages: boolean;
     readonly regeneratingTitle: boolean;
   },
@@ -298,6 +304,7 @@ export function threadListV2RowAccessibilityLabel(
     input.title,
     meta,
     input.providerNameLabel,
+    input.contextLabel ?? null,
     input.hasQueuedMessages ? resolve(msg("messages queued to send")) : null,
     input.regeneratingTitle ? resolve(msg("regenerating title")) : null,
   ]
@@ -351,6 +358,16 @@ export function getThreadListV2OrderedSection(input: {
   ];
 }
 
+/** Workstreams per environment, only for environments that serve them. */
+export type ThreadListV2Workstreams = ReadonlyMap<EnvironmentId, Workstreams>;
+
+export interface ThreadListV2WorkstreamFolder {
+  readonly key: string;
+  readonly environmentId: EnvironmentId;
+  readonly workstreamId: WorkstreamId;
+  readonly name: string;
+}
+
 export interface ThreadListV2Item {
   readonly outline?: ThreadGroupRow | undefined;
   readonly thread: EnvironmentThreadShell;
@@ -359,6 +376,67 @@ export interface ThreadListV2Item {
   readonly pinned: boolean;
   readonly wokeAt: string | null;
   readonly isLast: boolean;
+  /** The thread's workstream, archived ones included. Rows show it as a chip. */
+  readonly workstreamName: string | null;
+  /** Set when the row sits in a workstream folder of the Open section. */
+  readonly workstreamFolderKey: string | null;
+}
+
+function workstreamFolderOf(
+  entry: WorkstreamEntry,
+  environmentId: EnvironmentId,
+): ThreadListV2WorkstreamFolder {
+  return {
+    key: `${environmentId}:${entry.id}`,
+    environmentId,
+    workstreamId: entry.id,
+    name: entry.workstream.name,
+  };
+}
+
+/** The folder an Open thread sits in, or null when it is ungrouped or its workstream is archived. */
+export function resolveThreadListV2WorkstreamFolder(
+  thread: Pick<EnvironmentThreadShell, "environmentId" | "workstreamId">,
+  workstreamsByEnvironmentId: ThreadListV2Workstreams | undefined,
+): { readonly folder: ThreadListV2WorkstreamFolder; readonly entry: WorkstreamEntry } | null {
+  const entry = resolveFolderWorkstream(
+    thread,
+    workstreamsByEnvironmentId?.get(thread.environmentId),
+  );
+  return entry === null ? null : { folder: workstreamFolderOf(entry, thread.environmentId), entry };
+}
+
+function resolveThreadListV2WorkstreamName(
+  thread: Pick<EnvironmentThreadShell, "environmentId" | "workstreamId">,
+  workstreamsByEnvironmentId: ThreadListV2Workstreams | undefined,
+): string | null {
+  const entry = resolveThreadWorkstream(
+    thread,
+    workstreamsByEnvironmentId?.get(thread.environmentId),
+  );
+  return entry === null ? null : entry.workstream.name;
+}
+
+/**
+ * The one extra label a row shows under its title. A folder already names its workstream, so
+ * its rows name the project instead; every other row names its workstream.
+ */
+export function resolveThreadListV2RowContextLabel(
+  item: Pick<ThreadListV2Item, "workstreamName" | "workstreamFolderKey">,
+  projectTitle: string | null,
+): string | null {
+  return item.workstreamFolderKey === null ? item.workstreamName : projectTitle;
+}
+
+function compareWorkstreamFolders(
+  left: { readonly entry: WorkstreamEntry; readonly folder: ThreadListV2WorkstreamFolder },
+  right: { readonly entry: WorkstreamEntry; readonly folder: ThreadListV2WorkstreamFolder },
+): number {
+  return (
+    left.entry.workstream.order - right.entry.workstream.order ||
+    left.entry.workstream.createdAt.localeCompare(right.entry.workstream.createdAt) ||
+    left.folder.key.localeCompare(right.folder.key)
+  );
 }
 
 export interface ThreadListV2Layout {
@@ -377,6 +455,8 @@ export interface ThreadListV2Layout {
   readonly nextSnoozeWakeAt: string | null;
   /** Threads listed only because their messages match the search. */
   readonly contentOnlyThreadKeys: ReadonlySet<string>;
+  /** Folders with at least one Open row, in display order. */
+  readonly workstreamFolders: ReadonlyArray<ThreadListV2WorkstreamFolder>;
 }
 
 export interface ThreadListV2ThreadListItem {
@@ -392,6 +472,12 @@ export interface ThreadListV2ThreadListItem {
   readonly reorderSupported: boolean;
   readonly canMoveUp: boolean;
   readonly canMoveDown: boolean;
+}
+
+export interface ThreadListV2WorkstreamFolderListItem {
+  readonly type: "v2-workstream-folder";
+  readonly key: string;
+  readonly folder: ThreadListV2WorkstreamFolder;
 }
 
 export interface ThreadListV2PendingListItem {
@@ -429,6 +515,7 @@ export interface ThreadListV2SettledShelfListItem {
 
 export type ThreadListV2ListItem =
   | ThreadListV2ThreadListItem
+  | ThreadListV2WorkstreamFolderListItem
   | ThreadListV2PendingListItem
   | ThreadListV2ProjectFolderListItem
   | ThreadListV2ProjectFolderMoreListItem
@@ -441,6 +528,7 @@ export function isThreadListV2ListItem(value: {
 }): value is ThreadListV2ListItem {
   return (
     value.type === "v2-thread" ||
+    value.type === "v2-workstream-folder" ||
     value.type === "v2-pending" ||
     value.type === "v2-project-folder" ||
     value.type === "v2-project-folder-more" ||
@@ -466,6 +554,8 @@ export function threadListV2ListItemsAreEqual(
         previous.item.snoozed === item.item.snoozed &&
         previous.item.pinned === item.item.pinned &&
         previous.item.wokeAt === item.item.wokeAt &&
+        previous.item.workstreamName === item.item.workstreamName &&
+        previous.item.workstreamFolderKey === item.item.workstreamFolderKey &&
         previous.snoozeWakeLabelText === item.snoozeWakeLabelText &&
         previous.timeLabel === item.timeLabel &&
         previous.snoozePresetMinute === item.snoozePresetMinute &&
@@ -474,6 +564,12 @@ export function threadListV2ListItemsAreEqual(
         previous.reorderSupported === item.reorderSupported &&
         previous.canMoveUp === item.canMoveUp &&
         previous.canMoveDown === item.canMoveDown
+      );
+    case "v2-workstream-folder":
+      return (
+        previous.type === "v2-workstream-folder" &&
+        previous.key === item.key &&
+        previous.folder.name === item.folder.name
       );
     case "v2-pending":
       return (
@@ -554,6 +650,7 @@ export function buildThreadListV2ListItems(input: {
   readonly queuedThreadKeys?: ReadonlySet<string>;
   readonly moveAvailability?: ReadonlyMap<string, ThreadMoveAvailability>;
   readonly shelfPreferencesLoading?: boolean;
+  readonly workstreamFolders?: ReadonlyArray<ThreadListV2WorkstreamFolder>;
   readonly resolve?: MessageResolver;
 }): ThreadListV2ListItem[] {
   const resolve = input.resolve ?? m;
@@ -612,12 +709,30 @@ export function buildThreadListV2ListItems(input: {
   const snoozedEnd = settledShelfHeaderIndex ?? threadItems.length;
   const workingEnd = snoozedShelfHeaderIndex ?? snoozedEnd;
   const activeEnd = workingShelfHeaderIndex ?? workingEnd;
+  const folderByKey = new Map(input.workstreamFolders?.map((folder) => [folder.key, folder]));
+  const activeItems: ThreadListV2ListItem[] = [];
+  for (const entry of threadItems.slice(0, activeEnd)) {
+    const folderKey = entry.type === "v2-thread" ? entry.item.workstreamFolderKey : null;
+    const folder = folderKey === null ? undefined : folderByKey.get(folderKey);
+    const previous = activeItems.at(-1);
+    const startsFolder =
+      folder !== undefined &&
+      !(previous?.type === "v2-thread" && previous.item.workstreamFolderKey === folderKey);
+    if (folder !== undefined && startsFolder) {
+      activeItems.push({
+        type: "v2-workstream-folder",
+        key: `v2-workstream-folder:${folder.key}`,
+        folder,
+      });
+    }
+    activeItems.push(entry);
+  }
   const shelfDisabled = input.shelfPreferencesLoading === true;
   const result: ThreadListV2ListItem[] = [
     ...pendingItems,
     ...(input.projectFolders != null
       ? spliceProjectFolderListItems(threadItems, activeEnd, input.projectFolders, shelfDisabled)
-      : threadItems.slice(0, activeEnd)),
+      : activeItems),
   ];
   if (workingShelfHeaderIndex !== null && workingCount > 0) {
     result.push({
@@ -692,6 +807,8 @@ export function buildThreadListV2Items(input: {
   readonly isListedSettled?: (thread: EnvironmentThreadShell) => boolean;
   /** Settled threads in scope that are not local (older settled threads not loaded). */
   readonly unloadedSettledCount?: number;
+  /** Read-only workstreams per environment; a missing environment has no workstream UI. */
+  readonly workstreamsByEnvironmentId?: ThreadListV2Workstreams;
 }): ThreadListV2Layout {
   const now = input.now;
   const pending =
@@ -705,6 +822,9 @@ export function buildThreadListV2Items(input: {
             pendingOrder: null,
           }),
         );
+  const workstreamsByEnvironmentId = input.workstreamsByEnvironmentId;
+  const itemWorkstreamName = (thread: EnvironmentThreadShell) =>
+    resolveThreadListV2WorkstreamName(thread, workstreamsByEnvironmentId);
   const scopedProjectKeys = input.projectRefs
     ? new Set(input.projectRefs.map((ref) => `${ref.environmentId}:${ref.projectId}`))
     : null;
@@ -767,6 +887,8 @@ export function buildThreadListV2Items(input: {
         pinned: pinnedThreads.has(thread),
         wokeAt: slim.has(thread) ? null : resolveThreadListV2WokeAt(thread, { now }),
         isLast: index === results.length - 1,
+        workstreamName: itemWorkstreamName(thread),
+        workstreamFolderKey: null,
       })),
       hiddenSettledCount: 0,
       listedSettledThreads: [],
@@ -778,6 +900,7 @@ export function buildThreadListV2Items(input: {
       settledShelfHeaderIndex: null,
       nextSnoozeWakeAt: partition.nextSnoozeWakeAt,
       contentOnlyThreadKeys,
+      workstreamFolders: [],
     };
   }
 
@@ -818,6 +941,8 @@ export function buildThreadListV2Items(input: {
       pinned: thread.pinnedAt != null,
       wokeAt: resolveThreadListV2WokeAt(thread, { now }),
       isLast: false,
+      workstreamName: itemWorkstreamName(thread),
+      workstreamFolderKey: null,
     });
   }
   const builtFolders =
@@ -829,8 +954,47 @@ export function buildThreadListV2Items(input: {
           startIndex: items.length,
           selectedThreadKey,
         });
-  const orderedActiveGroups = builtFolders ? null : threadGroupRows(orderedActive);
-  for (const thread of builtFolders ? builtFolders.visibleThreads : orderedActive) {
+  // Folders list their rows in the Open order and sit by workstream order, so a row update
+  // moves a row inside its folder at most, and never a folder.
+  const folderGroups = new Map<
+    string,
+    {
+      readonly folder: ThreadListV2WorkstreamFolder;
+      readonly entry: WorkstreamEntry;
+      readonly threads: EnvironmentThreadShell[];
+    }
+  >();
+  const ungroupedActive: EnvironmentThreadShell[] = [];
+  for (const thread of builtFolders === null ? orderedActive : []) {
+    const resolved = resolveThreadListV2WorkstreamFolder(thread, workstreamsByEnvironmentId);
+    if (resolved === null) {
+      ungroupedActive.push(thread);
+      continue;
+    }
+    const group = folderGroups.get(resolved.folder.key);
+    if (group === undefined) {
+      folderGroups.set(resolved.folder.key, { ...resolved, threads: [thread] });
+    } else {
+      group.threads.push(thread);
+    }
+  }
+  const sortedFolderGroups = [...folderGroups.values()].sort(compareWorkstreamFolders);
+  for (const group of sortedFolderGroups) {
+    for (const thread of group.threads) {
+      items.push({
+        thread,
+        variant: "card",
+        snoozed: false,
+        pinned: false,
+        wokeAt: resolveThreadListV2WokeAt(thread, { now }),
+        isLast: false,
+        workstreamName: group.folder.name,
+        workstreamFolderKey: group.folder.key,
+      });
+    }
+  }
+  const orderedActiveGroups = builtFolders ? null : threadGroupRows(ungroupedActive);
+  for (const thread of builtFolders ? builtFolders.visibleThreads : ungroupedActive) {
     items.push({
       thread,
       outline: orderedActiveGroups?.get(thread),
@@ -839,6 +1003,8 @@ export function buildThreadListV2Items(input: {
       pinned: thread.pinnedAt != null,
       wokeAt: resolveThreadListV2WokeAt(thread, { now }),
       isLast: false,
+      workstreamName: itemWorkstreamName(thread),
+      workstreamFolderKey: null,
     });
   }
   const workingShelfHeaderIndex = shelves.workingCount > 0 ? items.length : null;
@@ -852,6 +1018,8 @@ export function buildThreadListV2Items(input: {
       pinned: thread.pinnedAt != null,
       wokeAt: resolveThreadListV2WokeAt(thread, { now }),
       isLast: false,
+      workstreamName: itemWorkstreamName(thread),
+      workstreamFolderKey: null,
     });
   }
   const snoozedShelfHeaderIndex = shelves.snoozedCount > 0 ? items.length : null;
@@ -865,6 +1033,8 @@ export function buildThreadListV2Items(input: {
       pinned: false,
       wokeAt: null,
       isLast: false,
+      workstreamName: itemWorkstreamName(thread),
+      workstreamFolderKey: null,
     });
   }
   const settledShelfHeaderIndex = shelves.settledCount > 0 ? items.length : null;
@@ -881,6 +1051,8 @@ export function buildThreadListV2Items(input: {
       pinned: false,
       wokeAt: null,
       isLast: false,
+      workstreamName: itemWorkstreamName(thread),
+      workstreamFolderKey: null,
     });
   }
   const last = items.at(-1);
@@ -900,5 +1072,6 @@ export function buildThreadListV2Items(input: {
     settledShelfHeaderIndex,
     nextSnoozeWakeAt: partition.nextSnoozeWakeAt,
     contentOnlyThreadKeys: new Set<string>(),
+    workstreamFolders: sortedFolderGroups.map((group) => group.folder),
   };
 }

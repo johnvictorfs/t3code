@@ -7,6 +7,7 @@ import {
   SecretProviderKind,
   ServerSettings,
   ServerSettingsPatch,
+  WorkstreamId,
   type ServerProvider,
 } from "@t3tools/contracts";
 import * as Duration from "effect/Duration";
@@ -492,6 +493,30 @@ describe("serverSettings helpers", () => {
       textGenerators: { [id]: { update: generator } },
     });
     expect(lateEdit.textGenerators).toEqual({});
+  });
+
+  it("replaces and removes individual workstreams without clobbering the others", () => {
+    const billingId = WorkstreamId.make("billing");
+    const searchId = WorkstreamId.make("search");
+    const billing = { name: "Billing", order: 0, createdAt: "2026-01-01T00:00:00.000Z" };
+    const search = { name: "Search", order: 1, createdAt: "2026-01-02T00:00:00.000Z" };
+    const added = applyServerSettingsPatch(
+      applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, { workstreams: { [billingId]: billing } }),
+      { workstreams: { [searchId]: search } },
+    );
+    expect(added.workstreams).toEqual({ [billingId]: billing, [searchId]: search });
+
+    const renamed = applyServerSettingsPatch(added, {
+      workstreams: { [billingId]: { ...billing, name: "Invoices", brief: "Invoices only" } },
+    });
+    expect(renamed.workstreams).toEqual({
+      [billingId]: { ...billing, name: "Invoices", brief: "Invoices only" },
+      [searchId]: search,
+    });
+
+    const removed = applyServerSettingsPatch(renamed, { workstreams: { [billingId]: null } });
+    expect(removed.workstreams).toEqual({ [searchId]: search });
+    expect(added.workstreams[billingId]?.name).toBe("Billing");
   });
 
   it("stores background activity profiles as a versioned object and syncs legacy aliases", () => {

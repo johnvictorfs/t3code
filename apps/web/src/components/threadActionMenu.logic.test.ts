@@ -1,3 +1,4 @@
+import { WorkstreamId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { ContextMenuItem } from "@t3tools/contracts";
@@ -5,6 +6,7 @@ import type { ContextMenuItem } from "@t3tools/contracts";
 import {
   buildSidebarThreadMenuItems,
   buildThreadActionMenuItems,
+  parseWorkstreamAction,
   type ThreadActionMenuState,
 } from "./threadActionMenu.logic";
 
@@ -113,5 +115,57 @@ describe("buildSidebarThreadMenuItems", () => {
       "archive",
       "delete",
     ]);
+  });
+});
+
+describe("move to workstream", () => {
+  const billing = WorkstreamId.make("billing");
+  const search = WorkstreamId.make("search");
+  const options = [
+    { id: billing, name: "Billing" },
+    { id: search, name: "Search" },
+  ];
+  const workstreamChildren = (workstreams: ThreadActionMenuState["workstreams"]) =>
+    buildThreadActionMenuItems({ ...baseState, ...(workstreams ? { workstreams } : {}) }).find(
+      (item) => item.id === "move-to-workstream",
+    )?.children;
+
+  it("is left out where the environment has no workstreams", () => {
+    expect(workstreamChildren(undefined)).toBeUndefined();
+  });
+
+  it("marks the current workstream and offers new, without no-workstream, for an ungrouped thread", () => {
+    expect(workstreamChildren({ currentId: null, options })).toEqual([
+      { id: "workstream:billing", label: "Billing", checked: false },
+      { id: "workstream:search", label: "Search", checked: false },
+      { id: "workstream:new", label: "New workstream…", separatorBefore: true },
+    ]);
+  });
+
+  it("offers no-workstream first for a thread that is in one", () => {
+    const children = workstreamChildren({ currentId: search, options });
+    expect(children?.map((child) => [child.id, child.checked])).toEqual([
+      ["workstream:none", undefined],
+      ["workstream:billing", false],
+      ["workstream:search", true],
+      ["workstream:new", undefined],
+    ]);
+  });
+
+  it("disables the submenu without permission to operate", () => {
+    const item = buildThreadActionMenuItems({
+      ...baseState,
+      canOperate: false,
+      workstreams: { currentId: null, options },
+    }).find((candidate) => candidate.id === "move-to-workstream");
+    expect(item?.disabled).toBe(true);
+    expect(item?.children?.every((child) => child.disabled)).toBe(true);
+  });
+
+  it("parses the picked workstream from an action", () => {
+    expect(parseWorkstreamAction("workstream:billing")).toBe(billing);
+    expect(parseWorkstreamAction("workstream:none")).toBeNull();
+    expect(parseWorkstreamAction("workstream:new")).toBeNull();
+    expect(parseWorkstreamAction("pin")).toBeNull();
   });
 });

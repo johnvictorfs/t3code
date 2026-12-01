@@ -66,6 +66,7 @@ import {
   ArrowLeftIcon,
   BotIcon,
   BugIcon,
+  LayersIcon,
   ChartNoAxesColumnIcon,
   CheckIcon,
   ChevronRightIcon,
@@ -309,6 +310,7 @@ import { IssueGlyph } from "~/components/issue/issuePresentation";
 import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
 import { threadRecentUse } from "@t3tools/shared/paletteSearch";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
+import { openWorkstreamsManager } from "./workstreams/workstreamDialogs";
 
 const EMPTY_BROWSE_ENTRIES: FilesystemBrowseResult["entries"] = [];
 const ADD_PROJECT_ENTRY_GROUP = "add-project";
@@ -1655,6 +1657,17 @@ function OpenCommandPaletteDialog(props: {
       ],
     });
   }
+  actionItems.push({
+    kind: "action",
+    value: "action:manage-workstreams",
+    searchTerms: ["workstream", "group", "folder", "organize", "threads"],
+    title: gt("Manage workstreams"),
+    description: gt("Create, reorder, edit and archive groups of threads"),
+    icon: <LayersIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      openWorkstreamsManager();
+    },
+  });
 
   if (activeThreadKey !== null && supportsThreadFind) {
     actionItems.push({

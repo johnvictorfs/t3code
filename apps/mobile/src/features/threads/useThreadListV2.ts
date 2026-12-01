@@ -25,9 +25,11 @@ import {
   buildThreadListV2ListItems,
   getThreadListV2OrderedSection,
   resolveThreadListV2SnoozePresetsByEnvironment,
+  resolveThreadListV2WorkstreamFolder,
   threadListInboxReturns,
   threadListV2LayoutTime,
   type ThreadListV2Item,
+  type ThreadListV2Workstreams,
 } from "./threadListV2";
 import { computeThreadMoveAvailability } from "./threadOrder";
 
@@ -179,6 +181,7 @@ export function useThreadListV2(input: {
   readonly pinReorderEnvironmentIds: ReadonlySet<EnvironmentId>;
   readonly activeReorderEnvironmentIds: ReadonlySet<EnvironmentId>;
   readonly queuedThreadKeys: ReadonlySet<string>;
+  readonly workstreamsByEnvironmentId: ThreadListV2Workstreams;
   readonly settledLimit: number;
   readonly now: string;
   readonly pendingOrder: LayoutInput["pendingOrder"];
@@ -264,7 +267,18 @@ export function useThreadListV2(input: {
             section,
             pendingOrder: input.pendingOrder,
             reorderableEnvironmentIds: reorderableEnvironmentIdsForMask(ordered, reorderMask),
-            ordered,
+            // Workstream folders list their rows apart from the rest, so a swap with a neighbor in
+            // another folder would not show. Folder rows get no move actions.
+            ordered:
+              section === "pinned"
+                ? ordered
+                : ordered.filter(
+                    (thread) =>
+                      resolveThreadListV2WorkstreamFolder(
+                        thread,
+                        input.workstreamsByEnvironmentId,
+                      ) === null,
+                  ),
           });
     return new Map([
       ...sectionAvailability("pinned", orderedReorderSections.pinned, pinnedReorderMask),
@@ -279,6 +293,7 @@ export function useThreadListV2(input: {
     pinnedReorderMask,
     activeReorderMask,
     activeReorderDisabled,
+    input.workstreamsByEnvironmentId,
   ]);
   // Older settled threads load in pages; the shelf lists them only as far as they are loaded.
   const scopes = useMemo(
@@ -328,6 +343,7 @@ export function useThreadListV2(input: {
         settledShelfExpanded: input.settledShelfExpanded,
         selectedThreadKey: input.selectedThreadKey,
         isListedSettled: isListed,
+        workstreamsByEnvironmentId: input.workstreamsByEnvironmentId,
         unloadedSettledCount: unloadedCount(
           threads.filter(
             (thread) =>
@@ -352,6 +368,7 @@ export function useThreadListV2(input: {
       input.settlementEnvironmentIds,
       input.snoozeEnvironmentIds,
       input.queuedThreadKeys,
+      input.workstreamsByEnvironmentId,
       input.settledLimit,
       layoutTime,
       workingShelfEnabled,
@@ -402,6 +419,7 @@ export function useThreadListV2(input: {
       items: layout.items,
       pendingTasks,
       projectFolders: layout.projectFolders,
+      workstreamFolders: layout.workstreamFolders,
       workingCount: layout.workingCount,
       workingShelfExpanded: input.workingShelfExpanded,
       workingShelfHeaderIndex: layout.workingShelfHeaderIndex,

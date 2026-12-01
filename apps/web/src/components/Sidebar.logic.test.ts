@@ -33,6 +33,9 @@ import {
   resolveSidebarDropVerb,
   groupSidebarThreadsByProject,
   threadGroupDestinations,
+  groupSidebarThreadsByWorkstream,
+  resolveSidebarFolderDot,
+  sidebarFolderExpansionKeys,
   withoutRemovedCheckout,
 } from "./Sidebar.logic";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
@@ -45,7 +48,15 @@ import {
   adjacentGroupMembers,
   placePinnedGroups,
 } from "@t3tools/client-runtime/state/thread-groups";
-import { EnvironmentId, ProjectId, ProviderInstanceId, RunId, ThreadId } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  ProjectId,
+  ProviderInstanceId,
+  RunId,
+  ThreadId,
+  WorkstreamId,
+  type Workstream,
+} from "@t3tools/contracts";
 
 import { DEFAULT_INTERACTION_MODE, DEFAULT_RUNTIME_MODE, type Thread } from "../types";
 import { makeThreadFixture, type ThreadFixtureOverrides } from "../test-fixtures";
@@ -1067,6 +1078,123 @@ describe("groupSidebarThreadsByProject", () => {
       { projectKey: "t3code", threads: ["a", "b"] },
       { projectKey: "fleet", threads: [] },
     ]);
+  });
+});
+
+describe("groupSidebarThreadsByWorkstream", () => {
+  const remoteEnvironmentId = EnvironmentId.make("environment-remote");
+  const billing = WorkstreamId.make("billing");
+  const search = WorkstreamId.make("search");
+  const archived = WorkstreamId.make("archived");
+  const make = (name: string, order: number, extra: Partial<Workstream> = {}): Workstream => ({
+    name,
+    order,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    ...extra,
+  });
+  const thread = (
+    id: string,
+    environmentId: EnvironmentId,
+    workstreamId: WorkstreamId | null | undefined,
+  ) => ({ id, environmentId, workstreamId });
+  const workstreams = new Map([
+    [
+      localEnvironmentId,
+      {
+        [search]: make("Search", 1),
+        [billing]: make("Billing", 0),
+        [archived]: make("Old", 2, { archivedAt: "2026-02-01T00:00:00.000Z" }),
+      },
+    ],
+    [remoteEnvironmentId, { [billing]: make("Billing", 0) }],
+  ]);
+
+  it("folds threads into folders in workstream order and keeps the rest ungrouped", () => {
+    const threads = [
+      thread("a", localEnvironmentId, search),
+      thread("b", localEnvironmentId, null),
+      thread("c", localEnvironmentId, billing),
+      thread("d", localEnvironmentId, search),
+      thread("e", localEnvironmentId, undefined),
+    ];
+    const { folders, ungrouped } = groupSidebarThreadsByWorkstream(threads, workstreams);
+    expect(
+      folders.map((folder) => [folder.workstream.name, folder.threads.map((t) => t.id)]),
+    ).toEqual([
+      ["Billing", ["c"]],
+      ["Search", ["a", "d"]],
+    ]);
+    expect(ungrouped.map((entry) => entry.id)).toEqual(["b", "e"]);
+  });
+
+  it("leaves threads of archived or deleted workstreams ungrouped", () => {
+    const threads = [
+      thread("a", localEnvironmentId, archived),
+      thread("b", localEnvironmentId, WorkstreamId.make("deleted")),
+    ];
+    const { folders, ungrouped } = groupSidebarThreadsByWorkstream(threads, workstreams);
+    expect(folders).toEqual([]);
+    expect(ungrouped.map((entry) => entry.id)).toEqual(["a", "b"]);
+  });
+
+  it("keeps each environment's workstream in its own folder", () => {
+    const { folders } = groupSidebarThreadsByWorkstream(
+      [thread("a", localEnvironmentId, billing), thread("b", remoteEnvironmentId, billing)],
+      workstreams,
+    );
+    expect(
+      folders.map((folder) => [folder.environmentId, folder.threads.map((t) => t.id)]),
+    ).toEqual([
+      [localEnvironmentId, ["a"]],
+      [remoteEnvironmentId, ["b"]],
+    ]);
+    expect(new Set(folders.map((folder) => folder.key)).size).toBe(2);
+  });
+
+  it("treats an environment without workstreams as all ungrouped", () => {
+    const { folders, ungrouped } = groupSidebarThreadsByWorkstream(
+      [thread("a", localEnvironmentId, billing)],
+      new Map(),
+    );
+    expect(folders).toEqual([]);
+    expect(ungrouped).toHaveLength(1);
+  });
+});
+
+describe("resolveSidebarFolderDot", () => {
+  it("flags the most urgent hidden thread and stays quiet otherwise", () => {
+    const idle = {
+      hasActionableProposedPlan: false,
+      hasPendingApprovals: false,
+      hasPendingUserInput: false,
+      interactionMode: "default" as const,
+      latestRun: makeLatestRun(),
+      lastVisitedAt: "2026-03-09T10:06:00.000Z",
+      runtime: null,
+    };
+    const runtime = {
+      status: "running" as const,
+      activeRunId: null,
+      providerInstanceId: ProviderInstanceId.make("codex"),
+      providerName: "Codex",
+      lastError: null,
+      updatedAt: "2026-03-09T10:00:00.000Z",
+    };
+    const working = { ...idle, runtime };
+    const unread = { ...idle, lastVisitedAt: "2026-03-09T10:04:00.000Z" };
+    const limited = {
+      ...idle,
+      runtime: { ...runtime, status: "failed" as const, lastErrorClass: "usage_limit" as const },
+    };
+
+    expect(resolveSidebarFolderDot([idle])).toBeNull();
+    // A waiting thread stays quiet even with an unread completion, like its row.
+    expect(
+      resolveSidebarFolderDot([{ ...unread, runtime: { ...runtime, status: "idle" as const } }]),
+    ).toBeNull();
+    expect(resolveSidebarFolderDot([idle, working])).toBe("working");
+    expect(resolveSidebarFolderDot([working, unread])).toBe("unread");
+    expect(resolveSidebarFolderDot([unread, limited])).toBe("attention");
   });
 });
 

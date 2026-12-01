@@ -60,6 +60,7 @@ import {
   pinThread,
   reorderPinnedThread,
   reorderActiveThread,
+  setThreadWorkstream,
   setThreadAutoSettle,
   settleThread,
   snoozeThread,
@@ -359,6 +360,12 @@ export function createThreadEnvironmentAtoms<R, E>(
     reorderActive: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:reorder-active",
       execute: withShellReceipt(reorderActiveThread),
+      scheduler,
+      concurrency,
+    }),
+    setWorkstream: createEnvironmentCommand(runtime, {
+      label: "environment-data:commands:thread:set-workstream",
+      execute: setThreadWorkstream,
       scheduler,
       concurrency,
     }),
@@ -735,6 +742,10 @@ export function createThreadEnvironmentAtoms<R, E>(
       ...thread,
       activeOrderKey: input.orderKey,
       activeOrderAt: now,
+    })),
+    setWorkstream: optimistic.wrap(commands.setWorkstream, (thread, input) => ({
+      ...thread,
+      workstreamId: input.workstreamId,
     })),
     // Shown at once, so a composer that releases its accepted pick keeps showing it.
     setModelSelection: optimistic.wrap(commands.setModelSelection, (thread, input) => ({
