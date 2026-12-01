@@ -60,6 +60,7 @@ import {
   pinThread,
   reorderPinnedThread,
   reorderActiveThread,
+  setThreadWorkstream,
   setThreadAutoSettle,
   settleThread,
   snoozeThread,
@@ -306,6 +307,7 @@ export function createThreadEnvironmentAtoms<R, E>(
     stopSession: threadCommand("stop-session", stopThreadSession),
     forkFromRun: threadCommand("fork-from-run", forkThreadFromRun, (input) => input.sourceThreadId),
     forkSideChat: threadCommand("fork-side-chat", forkSideChat, (input) => input.sourceThreadId),
+    setWorkstream: threadCommand("set-workstream", setThreadWorkstream),
     mergeBack: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:merge-back",
       execute: mergeThreadBack,
@@ -513,5 +515,9 @@ export function createThreadEnvironmentAtoms<R, E>(
     setGroup: early(commands.setGroup, ThreadShellUpdates.setGroup),
     archive: early(commands.archive, () => ThreadShellUpdates.archive),
     delete: early(commands.delete, ThreadShellUpdates.remove),
+    setWorkstream: early(commands.setWorkstream, (input) => (thread) => ({
+      ...thread,
+      workstreamId: input.workstreamId,
+    })),
   };
 }

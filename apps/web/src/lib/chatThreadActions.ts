@@ -1,6 +1,7 @@
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { applyWorkstreamBrief } from "@t3tools/client-runtime/state/workstreams";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId, ProjectId, WorkstreamId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { ComposerThreadDraftState, DraftThreadEnvMode } from "../composerDraftStore";
@@ -23,6 +24,7 @@ interface NewThreadHandler {
       worktreePath?: string | null;
       envMode?: DraftThreadEnvMode;
       startFromOrigin?: boolean;
+      workstreamId?: WorkstreamId | null;
     },
   ): Promise<unknown>;
 }
@@ -108,4 +110,38 @@ export async function startNewThreadFromContext(
 
   await context.handleNewThread(projectRef);
   return true;
+}
+
+/**
+ * Opens a new draft with the workstream already picked. A project from another environment is
+ * refused, since a workstream only exists on the environment that holds it.
+ */
+export async function startNewThreadInWorkstream(
+  handleNewThread: NewThreadHandler,
+  input: {
+    readonly environmentId: EnvironmentId;
+    readonly workstreamId: WorkstreamId;
+    readonly projectRef: ScopedProjectRef;
+  },
+): Promise<boolean> {
+  if (input.projectRef.environmentId !== input.environmentId) {
+    return false;
+  }
+
+  await handleNewThread(input.projectRef, { workstreamId: input.workstreamId });
+  return true;
+}
+
+/**
+ * The first message of a thread started in a workstream carries the workstream's brief. A slash
+ * command is left alone, since text ahead of it would stop the provider from running it.
+ */
+export function applyBriefToFirstMessage(
+  workstream: Parameters<typeof applyWorkstreamBrief>[0],
+  text: string,
+): string {
+  if (text.trimStart().startsWith("/")) {
+    return text;
+  }
+  return applyWorkstreamBrief(workstream, text);
 }

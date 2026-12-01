@@ -1,5 +1,6 @@
 import type { ProviderMentionSkill } from "@t3tools/client-runtime/providerSkills";
 import { copySnapshot as copySnapshotToClipboard } from "./copySnapshot";
+import { WorkstreamContextChip } from "./WorkstreamContextChip";
 import { InlineAudioPreview } from "../files/InlineAudioPreview";
 import { filePreviewKind } from "@t3tools/shared/filePreview";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
@@ -1368,6 +1369,9 @@ function UserTimelineRow({
                   />
                 </div>
               )}
+              {userMessage.workstreamContext ? (
+                <WorkstreamContextChip context={userMessage.workstreamContext} />
+              ) : null}
             </div>
           </div>
         ) : null}

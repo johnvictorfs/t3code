@@ -126,6 +126,8 @@ import {
   referencedThreadContexts,
 } from "./composerSend.logic";
 import { useMultipleModelSend } from "./useMultipleModelSend";
+import { useNewThreadWorkstream } from "../../hooks/useNewThreadWorkstream";
+import { applyBriefToFirstMessage } from "../../lib/chatThreadActions";
 import type { SideChatMessage } from "./useSideChat";
 import {
   FORK_UNAVAILABLE,
@@ -426,6 +428,7 @@ export function useComposerSend(input: ComposerSendInput) {
   const startThreadTurn = useOrchestrationCommand(startComposerTurn, {
     reportFailure: false,
   });
+  const newThreadWorkstream = useNewThreadWorkstream(environmentId, draftThread);
   const uploadThreadFeedback = useOrchestrationCommand(threadEnvironment.uploadFeedback, {
     reportFailure: false,
   });
@@ -448,6 +451,7 @@ export function useComposerSend(input: ComposerSendInput) {
     runtimeMode,
     startFromOrigin,
     worktreeRepositories,
+    workstreamId: newThreadWorkstream.workstreamId,
     resetLocalDispatch,
     setThreadError,
   });
@@ -1229,13 +1233,18 @@ export function useComposerSend(input: ComposerSendInput) {
     );
     const messageIdForSend = newMessageId();
     const messageCreatedAt = new Date().toISOString();
-    const outgoingMessageText = formatOutgoingPrompt({
-      provider: ctxSelectedProvider,
-      model: ctxSelectedModel,
-      models: ctxSelectedProviderModels,
-      effort: ctxSelectedPromptEffort,
-      text: messageTextForSend || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
-    });
+    // Only the draft's first message carries the workstream brief; later messages and forks do not.
+    const briefedWorkstream = isLocalDraftThread ? newThreadWorkstream.workstream : null;
+    const outgoingMessageText = applyBriefToFirstMessage(
+      briefedWorkstream,
+      formatOutgoingPrompt({
+        provider: ctxSelectedProvider,
+        model: ctxSelectedModel,
+        models: ctxSelectedProviderModels,
+        effort: ctxSelectedPromptEffort,
+        text: messageTextForSend || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
+      }),
+    );
     if (
       isCurrentRouteThread() &&
       composerRef.current?.validateProviderInput(outgoingMessageText) === false
@@ -1264,7 +1273,10 @@ export function useComposerSend(input: ComposerSendInput) {
         composerRef.current?.validateProviderInput(resolved.text) === false
       )
         return;
-      multipleTargets.push(resolved);
+      multipleTargets.push({
+        ...resolved,
+        text: applyBriefToFirstMessage(briefedWorkstream, resolved.text),
+      });
     }
 
     const draftBeforePreparation = useComposerDraftStore
@@ -1691,6 +1703,9 @@ export function useComposerSend(input: ComposerSendInput) {
                       worktreePath: activeThread.worktreePath,
                       createdAt: activeThread.createdAt,
                       ...(sendGroup ? { group: sendGroup } : {}),
+                      ...(newThreadWorkstream.workstreamId === null
+                        ? {}
+                        : { workstreamId: newThreadWorkstream.workstreamId }),
                     },
                   }
                 : {

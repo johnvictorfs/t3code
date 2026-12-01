@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import { CommandId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { CommandId, MessageId, ProjectId, ThreadId, WorkstreamId } from "@t3tools/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
@@ -1135,4 +1135,23 @@ it.live(
         }).pipe(Effect.provide(layerTaskFolders));
       }),
     ),
+);
+
+it.live("puts a launched thread in the workstream it was launched into", () =>
+  withGitRepo("launch-workstream-", ({ repo }) => {
+    const fixture = makeLaunchFixture({ workspaceRoot: repo });
+    const workstreamId = WorkstreamId.make("workstream:billing");
+    return Effect.gen(function* () {
+      const launches = yield* ThreadLaunch.ThreadLaunchService;
+      const grouped = yield* launches.launch({
+        ...launchInput({ command: "command:grouped", thread: "thread:grouped" }),
+        workstreamId,
+      });
+      const ungrouped = yield* launches.launch(
+        launchInput({ command: "command:ungrouped", thread: "thread:ungrouped" }),
+      );
+      assert.equal(grouped.projection.thread.workstreamId, workstreamId);
+      assert.isUndefined(ungrouped.projection.thread.workstreamId);
+    }).pipe(Effect.provide(fixture.layer));
+  }),
 );

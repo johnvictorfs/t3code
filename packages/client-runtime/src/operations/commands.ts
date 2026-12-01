@@ -13,6 +13,7 @@ import {
   type RunId,
   type RuntimeRequestId,
   type ThreadId,
+  type WorkstreamId,
   type GuestMessageId,
 } from "@t3tools/contracts/baseSchemas";
 import type { ChatAttachment, UploadChatAttachment } from "@t3tools/contracts/chatAttachment";
@@ -194,6 +195,7 @@ interface StartThreadBootstrap {
     readonly createdAt: string;
     /** The group the new thread starts in. */
     readonly group?: ThreadGroup;
+    readonly workstreamId?: WorkstreamId;
   };
   /**
    * Avoids a round trip to fetch thread metadata when preparing a worktree for a loaded thread.
@@ -726,6 +728,21 @@ export const reorderPinnedThread = Effect.fn("EnvironmentCommands.reorderPinnedT
   });
 });
 
+export interface SetThreadWorkstreamInput extends ThreadCommandInput {
+  /** Null moves the thread out of its workstream. */
+  readonly workstreamId: WorkstreamId | null;
+}
+export const setThreadWorkstream = Effect.fn("EnvironmentCommands.setThreadWorkstream")(function* (
+  input: SetThreadWorkstreamInput,
+) {
+  return yield* dispatch({
+    type: "thread.workstream.set",
+    commandId: yield* allocateCommandId(input),
+    threadId: input.threadId,
+    workstreamId: input.workstreamId,
+  });
+});
+
 export const reorderActiveThread = Effect.fn("EnvironmentCommands.reorderActiveThread")(function* (
   input: ReorderActiveThreadInput,
 ) {
@@ -955,6 +972,7 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
       projectId: thread.projectId,
       title: input.titleSeed ?? thread.title,
       generateTitle: input.titleSeed !== undefined,
+      ...(bootstrap?.workstreamId === undefined ? {} : { workstreamId: bootstrap.workstreamId }),
       modelSelection: input.modelSelection ?? thread.modelSelection,
       runtimeMode: input.runtimeMode,
       interactionMode: input.interactionMode,

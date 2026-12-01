@@ -5,6 +5,7 @@ import {
   type ServerConfig,
   type ServerProvider,
 } from "@t3tools/contracts/server";
+import type { Workstreams } from "@t3tools/contracts/workstreams";
 import * as Atom from "effect/reactivity/Atom";
 
 export type ThreadListProvider = Pick<
@@ -24,6 +25,8 @@ function acpRegistryAgentIdFor(config: ServerConfig, provider: ServerProvider) {
   return typeof agentId === "string" ? agentId.trim() || undefined : undefined;
 }
 
+const NO_WORKSTREAMS: Workstreams = {};
+
 interface ListEnvironment {
   readonly config: ServerConfig;
   readonly isConnected: boolean;
@@ -31,6 +34,7 @@ interface ListEnvironment {
   readonly machineKind: EnvironmentMachineKind;
   readonly threadAutoSettleOptOut: boolean;
   readonly snoozePresets: ServerConfig["settings"]["snoozePresets"];
+  readonly workstreams: Workstreams;
 }
 
 function sameProviders(
@@ -112,6 +116,15 @@ function selectEnvironment(
     prior !== undefined && sameSnoozePresets(prior.snoozePresets, config.settings.snoozePresets)
       ? prior.snoozePresets
       : config.settings.snoozePresets;
+  // An environment without the capability gets no workstream UI.
+  const nextWorkstreams =
+    config.environment.capabilities.workstreams === true
+      ? (config.settings.workstreams ?? NO_WORKSTREAMS)
+      : NO_WORKSTREAMS;
+  const workstreams =
+    prior !== undefined && JSON.stringify(prior.workstreams) === JSON.stringify(nextWorkstreams)
+      ? prior.workstreams
+      : nextWorkstreams;
   return {
     config,
     isConnected,
@@ -119,6 +132,7 @@ function selectEnvironment(
     machineKind,
     threadAutoSettleOptOut,
     snoozePresets,
+    workstreams,
   };
 }
 
@@ -133,6 +147,7 @@ interface ThreadListEnvironments {
   readonly activeReorderEnvironmentIds: Set<EnvironmentId>;
   readonly titleRegenerationEnvironmentIds: Set<EnvironmentId>;
   readonly snoozePresetsByEnvironmentId: Map<EnvironmentId, ListEnvironment["snoozePresets"]>;
+  readonly workstreamsByEnvironmentId: Map<EnvironmentId, Workstreams>;
 }
 
 function collectEnvironments(
@@ -149,11 +164,13 @@ function collectEnvironments(
     EnvironmentId,
     ListEnvironment["snoozePresets"]
   >();
+  const nextWorkstreamsByEnvironmentId = new Map<EnvironmentId, Workstreams>();
   for (const [
     id,
-    { providers, machineKind, threadAutoSettleOptOut, isConnected, snoozePresets },
+    { providers, machineKind, threadAutoSettleOptOut, isConnected, snoozePresets, workstreams },
   ] of environments) {
     nextProvidersByEnvironmentId.set(id, providers);
+    if (workstreams !== NO_WORKSTREAMS) nextWorkstreamsByEnvironmentId.set(id, workstreams);
     nextSnoozePresetsByEnvironmentId.set(id, snoozePresets);
     nextMachineByEnvironmentId.set(id, machineKind);
     nextLoadedEnvironmentIds.add(id);
@@ -188,6 +205,11 @@ function collectEnvironments(
     sameMap(previous.snoozePresetsByEnvironmentId, nextSnoozePresetsByEnvironmentId)
       ? previous.snoozePresetsByEnvironmentId
       : nextSnoozePresetsByEnvironmentId;
+  const workstreamsByEnvironmentId =
+    previous !== undefined &&
+    sameMap(previous.workstreamsByEnvironmentId, nextWorkstreamsByEnvironmentId)
+      ? previous.workstreamsByEnvironmentId
+      : nextWorkstreamsByEnvironmentId;
   if (
     previous !== undefined &&
     providersByEnvironmentId === previous.providersByEnvironmentId &&
@@ -195,7 +217,8 @@ function collectEnvironments(
     loadedEnvironmentIds === previous.settlementEnvironmentIds &&
     autoSettleOptOutEnvironmentIds === previous.autoSettleOptOutEnvironmentIds &&
     reorderableEnvironmentIds === previous.pinReorderEnvironmentIds &&
-    snoozePresetsByEnvironmentId === previous.snoozePresetsByEnvironmentId
+    snoozePresetsByEnvironmentId === previous.snoozePresetsByEnvironmentId &&
+    workstreamsByEnvironmentId === previous.workstreamsByEnvironmentId
   ) {
     return previous;
   }
@@ -210,6 +233,7 @@ function collectEnvironments(
     activeReorderEnvironmentIds: reorderableEnvironmentIds,
     titleRegenerationEnvironmentIds: loadedEnvironmentIds,
     snoozePresetsByEnvironmentId,
+    workstreamsByEnvironmentId,
   };
 }
 
@@ -233,6 +257,7 @@ export function createThreadListEnvironmentsAtom(
         prior.machineKind === selected.machineKind &&
         prior.isConnected === selected.isConnected &&
         prior.snoozePresets === selected.snoozePresets &&
+        prior.workstreams === selected.workstreams &&
         prior.threadAutoSettleOptOut === selected.threadAutoSettleOptOut;
       next.set(id, selected);
       if (!unchanged) changed = true;

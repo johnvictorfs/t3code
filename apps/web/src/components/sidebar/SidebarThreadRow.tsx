@@ -52,6 +52,7 @@ import {
   ClockIcon,
   FolderGit2Icon,
   GitBranchIcon,
+  LayersIcon,
   PinIcon,
   PinOffIcon,
   SquarePenIcon,
@@ -323,6 +324,7 @@ function SidebarThreadTooltip({
   project,
   projectIconFallbacks,
   projectDisplayName,
+  workstreamName,
   environmentLabel,
   environmentMachine,
   providerEntry,
@@ -338,6 +340,7 @@ function SidebarThreadTooltip({
   project: ProjectFaviconProject | null;
   projectIconFallbacks: ReadonlyArray<ProjectFaviconProject>;
   projectDisplayName: string | null;
+  workstreamName?: string | null;
   environmentLabel: string | null;
   environmentMachine: EnvironmentMachineKind;
   providerEntry: SidebarProviderEntry | null;
@@ -392,6 +395,12 @@ function SidebarThreadTooltip({
             >
               {projectDisplayName}
             </div>
+          </div>
+        ) : null}
+        {workstreamName ? (
+          <div className="flex min-w-0 items-center gap-2">
+            <LayersIcon className="size-3 shrink-0 stroke-muted-foreground" />
+            <div className="min-w-0 truncate text-foreground/75">{workstreamName}</div>
           </div>
         ) : null}
         {environmentLabel ? (
@@ -922,6 +931,10 @@ type SidebarThreadRowProps = {
   /** Projects whose icons the row tries, in order, when its own checkout has none. */
   projectIconFallbacks?: ReadonlyArray<EnvironmentProject> | undefined;
   projectDisplayName: string | null;
+  /** Set when the row sits outside its workstream's folder, so the row names the workstream. */
+  workstreamName?: string | null;
+  /** A workstream folder mixes projects, so its rows name theirs on the second line. */
+  projectInMetaLine?: boolean;
   providerEntryByInstanceId: ReadonlyMap<string, SidebarProviderEntry>;
   timestampFormat: TimestampFormat;
   onThreadClick: (event: ReactMouseEvent, threadRef: ScopedThreadRef) => void;
@@ -1163,6 +1176,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       project={props.project}
       projectIconFallbacks={projectIconFallbacks}
       projectDisplayName={props.projectDisplayName}
+      workstreamName={props.workstreamName ?? null}
       environmentLabel={props.environmentLabel}
       environmentMachine={props.environmentMachine}
       providerEntry={providerEntry}
@@ -1651,12 +1665,27 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   ) : topStatus ? (
     <ThreadTopStatusLabel topStatus={topStatus} status={status} thread={thread} />
   ) : null;
+  const workstreamIcon = props.workstreamName ? (
+    // Icon only, since slim rows have no room for a name beside the title.
+    <SharedTooltipTrigger
+      render={
+        <span
+          role="img"
+          aria-label={gt("Workstream: {name}", { name: props.workstreamName })}
+          className="inline-flex shrink-0 items-center text-sidebar-muted-foreground"
+        />
+      }
+      label={<>{props.workstreamName}</>}
+    >
+      <LayersIcon aria-hidden className="size-3.5" />
+    </SharedTooltipTrigger>
+  ) : null;
   const itemNode = (token: SidebarRowToken): ReactNode => {
     switch (token.id) {
       case "projectIcon":
         return projectFavicon;
       case "projectName":
-        return props.projectDisplayName ? (
+        return props.projectDisplayName || props.workstreamName ? (
           <span
             className={cn(
               "truncate font-normal text-secondary-label text-xs",
@@ -1664,7 +1693,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             )}
             dir={textDirection(props.projectDisplayName)}
           >
-            {props.projectDisplayName}
+            {[props.projectDisplayName, props.workstreamName].filter(Boolean).join(" · ")}
           </span>
         ) : null;
       case "environment":
@@ -1775,8 +1804,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     tokens.filter(
       // Folder rows show the time in their own slot.
       (token) =>
-        token.id !== "projectIcon" &&
-        token.id !== "projectName" &&
+        (props.projectInMetaLine === true ||
+          (token.id !== "projectIcon" && token.id !== "projectName")) &&
         token.id !== "title" &&
         token.id !== "time" &&
         !endsOutline(token),
@@ -2015,6 +2044,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               titleLineItems
             ) : null}
             {pinIndicator}
+            {workstreamIcon}
             {hostPressureIcon}
             {multiline || !shows("terminals") ? null : terminalStatusIcon}
             {multiline || !shows("issues") ? null : issueBadge}
