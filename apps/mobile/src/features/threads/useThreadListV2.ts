@@ -10,8 +10,10 @@ import {
   buildThreadListV2Items,
   buildThreadListV2ListItems,
   getThreadListV2OrderedSection,
+  resolveThreadListV2WorkstreamFolder,
   threadListInboxReturns,
   threadListV2LayoutTime,
+  type ThreadListV2Workstreams,
 } from "./threadListV2";
 import { computeThreadMoveAvailability } from "./threadOrder";
 
@@ -57,6 +59,7 @@ export function useThreadListV2(input: {
   readonly pinReorderEnvironmentIds: ReadonlySet<EnvironmentId>;
   readonly activeReorderEnvironmentIds: ReadonlySet<EnvironmentId>;
   readonly queuedThreadKeys: ReadonlySet<string>;
+  readonly workstreamsByEnvironmentId: ThreadListV2Workstreams;
   readonly settledLimit: number;
   readonly now: string;
   readonly pendingOrder: LayoutInput["pendingOrder"];
@@ -90,6 +93,8 @@ export function useThreadListV2(input: {
         pendingOrder: input.pendingOrder,
         reorderableEnvironmentIds:
           section === "pinned" ? input.pinReorderEnvironmentIds : input.activeReorderEnvironmentIds,
+        // Workstream folders list their rows apart from the rest, so a swap with a neighbor in
+        // another folder would not show. Folder rows get no move actions.
         ordered: getThreadListV2OrderedSection({
           threads,
           section,
@@ -98,7 +103,11 @@ export function useThreadListV2(input: {
           settlementEnvironmentIds: input.settlementEnvironmentIds,
           snoozeEnvironmentIds: input.snoozeEnvironmentIds,
           queuedThreadKeys: input.queuedThreadKeys,
-        }),
+        }).filter(
+          (thread) =>
+            section === "pinned" ||
+            resolveThreadListV2WorkstreamFolder(thread, input.workstreamsByEnvironmentId) === null,
+        ),
       });
     return new Map([
       ...sectionAvailability("pinned"),
@@ -113,6 +122,7 @@ export function useThreadListV2(input: {
     input.settlementEnvironmentIds,
     input.snoozeEnvironmentIds,
     input.queuedThreadKeys,
+    input.workstreamsByEnvironmentId,
     workingShelfEnabled,
   ]);
   // Older settled threads load in pages; the shelf lists them only as far as they are loaded.
@@ -154,6 +164,7 @@ export function useThreadListV2(input: {
         settledShelfExpanded: input.settledShelfExpanded,
         selectedThreadKey: input.selectedThreadKey,
         isListedSettled: isListed,
+        workstreamsByEnvironmentId: input.workstreamsByEnvironmentId,
         unloadedSettledCount: unloadedCount(
           threads.filter(
             (thread) =>
@@ -176,6 +187,7 @@ export function useThreadListV2(input: {
       input.settlementEnvironmentIds,
       input.snoozeEnvironmentIds,
       input.queuedThreadKeys,
+      input.workstreamsByEnvironmentId,
       input.settledLimit,
       layoutTime,
       workingShelfEnabled,
@@ -229,6 +241,7 @@ export function useThreadListV2(input: {
         queuedThreadKeys: input.queuedThreadKeys,
         moveAvailability,
         shelfPreferencesLoading: !input.shelfPreferencesLoaded,
+        workstreamFolders: layout.workstreamFolders,
         resolve: keepMarked,
       }),
     [

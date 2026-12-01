@@ -25,6 +25,8 @@ import {
   RunId,
   RuntimeRequestId,
   ThreadId,
+  WorkstreamId,
+  type Workstreams,
 } from "@t3tools/contracts";
 import type { MenuAction } from "@react-native-menu/menu";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -40,6 +42,7 @@ import {
   resolveThreadListV2SnoozeMenuSelection,
   resolveThreadListV2SwipeActions,
   resolveThreadListV2SnoozePresets,
+  resolveThreadListV2RowContextLabel,
   resolveThreadListV2RowStatus,
   resolveThreadListV2Status,
   resolveThreadListV2WokeAt,
@@ -1891,5 +1894,238 @@ describe("queued messages keep a settled thread active", () => {
       ["settled", "slim"],
     ]);
     expect(layout.settledCount).toBe(1);
+  });
+});
+
+describe("workstream folders", () => {
+  const billing = WorkstreamId.make("billing");
+  const growth = WorkstreamId.make("growth");
+  const old = WorkstreamId.make("old");
+  const workstreams: Workstreams = {
+    [growth]: { name: "Growth", order: 1, createdAt: NOW },
+    [billing]: { name: "Billing", order: 0, createdAt: NOW },
+    [old]: { name: "Old", order: 2, createdAt: NOW, archivedAt: NOW },
+  };
+  const workstreamsByEnvironmentId = new Map([[environmentId, workstreams]]);
+  const build = (
+    threads: ReadonlyArray<EnvironmentThreadShell>,
+    overrides: Partial<Parameters<typeof buildThreadListV2Items>[0]> = {},
+  ) =>
+    buildThreadListV2Items({
+      threads,
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
+      workstreamsByEnvironmentId,
+      ...overrides,
+    });
+  const ids = (layout: ReturnType<typeof buildThreadListV2Items>) =>
+    layout.items.map((item) => item.thread.id);
+
+  it("lists folders by workstream order above ungrouped Open rows, after pinned rows", () => {
+    const layout = build([
+      makeThread({ id: ThreadId.make("plain"), title: "Plain" }),
+      makeThread({ id: ThreadId.make("growth-1"), title: "G1", workstreamId: growth }),
+      makeThread({ id: ThreadId.make("billing-1"), title: "B1", workstreamId: billing }),
+      makeThread({ id: ThreadId.make("growth-2"), title: "G2", workstreamId: growth }),
+      makeThread({
+        id: ThreadId.make("pinned"),
+        title: "Pinned",
+        pinnedAt: NOW,
+        workstreamId: billing,
+      }),
+    ]);
+
+    expect(layout.workstreamFolders.map((folder) => folder.name)).toEqual(["Billing", "Growth"]);
+    expect(ids(layout)).toEqual(["pinned", "billing-1", "growth-1", "growth-2", "plain"]);
+    expect(layout.items.map((item) => item.workstreamFolderKey)).toEqual([
+      null,
+      `${environmentId}:billing`,
+      `${environmentId}:growth`,
+      `${environmentId}:growth`,
+      null,
+    ]);
+  });
+
+  it("keeps archived and deleted workstreams ungrouped, with a chip only while the entry exists", () => {
+    const layout = build([
+      makeThread({ id: ThreadId.make("archived"), title: "A", workstreamId: old }),
+      makeThread({
+        id: ThreadId.make("deleted"),
+        title: "D",
+        workstreamId: WorkstreamId.make("gone"),
+      }),
+    ]);
+
+    expect(layout.workstreamFolders).toEqual([]);
+    expect(layout.items.map((item) => item.workstreamFolderKey)).toEqual([null, null]);
+    expect(layout.items.map((item) => item.workstreamName)).toEqual(["Old", null]);
+  });
+
+  it("leaves snoozed and settled threads in their shelves with a chip", () => {
+    const layout = build(
+      [
+        makeThread({
+          id: ThreadId.make("snoozed"),
+          title: "S",
+          workstreamId: billing,
+          snoozedUntil: "2026-06-03T09:00:00.000Z",
+          snoozedAt: "2026-06-01T12:00:00.000Z",
+        }),
+        makeThread({
+          id: ThreadId.make("settled"),
+          title: "T",
+          workstreamId: growth,
+          settledOverride: "settled",
+          settledAt: NOW,
+        }),
+      ],
+      { snoozedShelfExpanded: true },
+    );
+
+    expect(layout.workstreamFolders).toEqual([]);
+    expect(
+      layout.items.map((item) => [item.thread.id, item.workstreamName, item.workstreamFolderKey]),
+    ).toEqual([
+      ["snoozed", "Billing", null],
+      ["settled", "Growth", null],
+    ]);
+  });
+
+  it("shows no folders for an environment without workstreams, or while searching", () => {
+    const threads = [
+      makeThread({ id: ThreadId.make("billing-1"), title: "Billing work", workstreamId: billing }),
+    ];
+
+    expect(build(threads, { workstreamsByEnvironmentId: new Map() }).workstreamFolders).toEqual([]);
+    const searching = build(threads, { searchQuery: "billing" });
+    expect(searching.workstreamFolders).toEqual([]);
+    expect(searching.items.map((item) => [item.workstreamName, item.workstreamFolderKey])).toEqual([
+      ["Billing", null],
+    ]);
+  });
+
+  it("keeps a folder per environment when two environments share a workstream id", () => {
+    const other = EnvironmentId.make("environment-2");
+    const layout = build(
+      [
+        makeThread({ id: ThreadId.make("a"), title: "A", workstreamId: billing }),
+        makeThread({
+          id: ThreadId.make("b"),
+          title: "B",
+          environmentId: other,
+          workstreamId: billing,
+        }),
+      ],
+      {
+        workstreamsByEnvironmentId: new Map([
+          [environmentId, workstreams],
+          [other, { [billing]: { name: "Billing", order: 0, createdAt: NOW } }],
+        ]),
+      },
+    );
+
+    expect(layout.workstreamFolders.map((folder) => folder.environmentId)).toEqual([
+      environmentId,
+      other,
+    ]);
+  });
+
+  it("does not move a folder when its rows update", () => {
+    const threads = [
+      makeThread({ id: ThreadId.make("growth-1"), title: "G1", workstreamId: growth }),
+      makeThread({ id: ThreadId.make("billing-1"), title: "B1", workstreamId: billing }),
+    ];
+    const before = build(threads).workstreamFolders.map((folder) => folder.key);
+    const after = build([
+      { ...threads[0]!, title: "G1 renamed", updatedAt: "2026-06-05T00:00:00.000Z" },
+      threads[1]!,
+    ]).workstreamFolders.map((folder) => folder.key);
+
+    expect(after).toEqual(before);
+  });
+
+  it("puts a folder header before its first row and drops a folder with no Open rows", () => {
+    const layout = build([
+      makeThread({ id: ThreadId.make("plain"), title: "Plain" }),
+      makeThread({ id: ThreadId.make("growth-1"), title: "G1", workstreamId: growth }),
+      makeThread({ id: ThreadId.make("growth-2"), title: "G2", workstreamId: growth }),
+      makeThread({
+        id: ThreadId.make("billing-settled"),
+        title: "Done",
+        workstreamId: billing,
+        settledOverride: "settled",
+        settledAt: NOW,
+      }),
+    ]);
+    const items = buildThreadListV2ListItems({
+      items: layout.items,
+      pendingTasks: [],
+      workstreamFolders: layout.workstreamFolders,
+      settledCount: layout.settledCount,
+      settledShelfHeaderIndex: layout.settledShelfHeaderIndex,
+    });
+
+    expect(items.map((item) => item.type)).toEqual([
+      "v2-workstream-folder",
+      "v2-thread",
+      "v2-thread",
+      "v2-thread",
+      "v2-settled-shelf",
+      "v2-thread",
+    ]);
+    expect(items[0]).toMatchObject({ folder: { name: "Growth" } });
+    expect(items[2]).toMatchObject({ showTrailingDivider: true });
+    expect(items[1]).toMatchObject({ showTrailingDivider: true });
+  });
+
+  it("re-renders a row when its workstream is renamed", () => {
+    const thread = makeThread({ id: ThreadId.make("growth-1"), title: "G1", workstreamId: growth });
+    const render = (workstreamsByEnvironmentId: ReadonlyMap<EnvironmentId, Workstreams>) => {
+      const layout = build([thread], { workstreamsByEnvironmentId });
+      return buildThreadListV2ListItems({
+        items: layout.items,
+        pendingTasks: [],
+        workstreamFolders: layout.workstreamFolders,
+      });
+    };
+    const renamed = new Map([
+      [environmentId, { [growth]: { name: "Revenue", order: 1, createdAt: NOW } }],
+    ]);
+    const [before, after] = [render(workstreamsByEnvironmentId), render(renamed)];
+
+    expect(threadListV2ListItemsAreEqual(before[1]!, after[1]!)).toBe(false);
+    expect(threadListV2ListItemsAreEqual(before[0]!, after[0]!)).toBe(false);
+    expect(threadListV2ListItemsAreEqual(before[1]!, render(workstreamsByEnvironmentId)[1]!)).toBe(
+      true,
+    );
+  });
+
+  it("labels folder rows with their project and every other row with its workstream", () => {
+    const inFolder = { workstreamName: "Billing", workstreamFolderKey: "e:billing" };
+    const outside = { workstreamName: "Billing", workstreamFolderKey: null };
+
+    expect(resolveThreadListV2RowContextLabel(inFolder, "Web app")).toBe("Web app");
+    expect(resolveThreadListV2RowContextLabel(outside, "Web app")).toBe("Billing");
+    expect(
+      resolveThreadListV2RowContextLabel({ ...outside, workstreamName: null }, "Web"),
+    ).toBeNull();
+  });
+
+  it("names the context in a row's spoken label", () => {
+    expect(
+      threadListV2RowAccessibilityLabel({
+        title: "Fix login",
+        variant: "card",
+        woke: false,
+        statusLabel: undefined,
+        timeLabel: "5m",
+        snoozeWakeLabel: undefined,
+        providerNameLabel: "Codex",
+        contextLabel: "Billing",
+        hasQueuedMessages: false,
+        regeneratingTitle: false,
+      }),
+    ).toBe("Fix login, 5m, Codex, Billing");
   });
 });

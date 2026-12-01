@@ -28,6 +28,7 @@ import {
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   RunId,
   ThreadId,
+  WorkstreamId,
   type OrchestrationV2ThreadShell,
   type OrchestrationV2ShellSnapshot,
   type ModelSelection,
@@ -2981,5 +2982,63 @@ describe("composerDraftStore checkout pull request", () => {
       vi.useRealTimers();
       resetComposerDraftStore();
     }
+  });
+});
+
+describe("composerDraftStore workstream pick", () => {
+  const projectRef = scopeProjectRef(TEST_ENVIRONMENT_ID, ProjectId.make("project-workstream"));
+  const sameEnvironmentProjectRef = scopeProjectRef(
+    TEST_ENVIRONMENT_ID,
+    ProjectId.make("project-workstream-other"),
+  );
+  const otherEnvironmentProjectRef = scopeProjectRef(
+    OTHER_TEST_ENVIRONMENT_ID,
+    ProjectId.make("project-workstream-remote"),
+  );
+  const threadId = ThreadId.make("thread-workstream");
+  const draftId = DraftId.make("draft-workstream");
+  const workstreamId = WorkstreamId.make("billing");
+
+  beforeEach(() => {
+    resetComposerDraftStore();
+    useComposerDraftStore.getState().setProjectDraftThreadId(projectRef, draftId, { threadId });
+  });
+
+  const store = () => useComposerDraftStore.getState();
+  const pick = () => store().getDraftSession(draftId)?.workstreamId;
+
+  it("keeps the pick through unrelated changes and a move to another project, and clears it on null", () => {
+    store().setDraftThreadContext(draftId, { workstreamId });
+    store().setDraftThreadContext(draftId, { envMode: "worktree" });
+    expect(pick()).toBe(workstreamId);
+
+    store().setDraftThreadContext(draftId, { projectRef: sameEnvironmentProjectRef });
+    expect(pick()).toBe(workstreamId);
+
+    store().setDraftThreadContext(draftId, { workstreamId: null });
+    expect(pick()).toBeUndefined();
+  });
+
+  it("clears the pick when the draft moves to another environment", () => {
+    store().setDraftThreadContext(draftId, { workstreamId });
+    store().setDraftThreadContext(draftId, { projectRef: otherEnvironmentProjectRef });
+    expect(pick()).toBeUndefined();
+  });
+
+  it("takes an explicit pick along with the move to another environment", () => {
+    store().setDraftThreadContext(draftId, {
+      projectRef: otherEnvironmentProjectRef,
+      workstreamId,
+    });
+    expect(pick()).toBe(workstreamId);
+  });
+
+  it("survives a reload", () => {
+    store().setDraftThreadContext(draftId, { workstreamId });
+    const merged = useComposerDraftStore.persist.getOptions().merge!(
+      partializeComposerDraftStoreState(store()),
+      useComposerDraftStore.getInitialState(),
+    );
+    expect(merged.draftThreadsByThreadKey[draftId]?.workstreamId).toBe(workstreamId);
   });
 });

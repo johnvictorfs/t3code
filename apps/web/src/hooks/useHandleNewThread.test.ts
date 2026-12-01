@@ -367,6 +367,21 @@ describe.each([
     expect(testState.draftStore.setDraftThreadContext).not.toHaveBeenCalled();
   });
 
+  it("opens the draft in the requested workstream", async () => {
+    testState.reset(draft);
+    const opened = await useNewThreadHandler()(
+      { environmentId: "environment-ssh", projectId: "project-remote" } as never,
+      { workstreamId: "workstream-billing" as never },
+    );
+
+    expect(testState.draftStore.setLogicalProjectDraftThreadId).toHaveBeenCalledWith(
+      "remote-project",
+      expect.anything(),
+      opened?.draftId,
+      expect.objectContaining({ workstreamId: "workstream-billing" }),
+    );
+  });
+
   it("sets the prompt before the draft shows", async () => {
     testState.reset(draft);
     const opened = await useNewThreadHandler()(

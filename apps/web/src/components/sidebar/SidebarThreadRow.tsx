@@ -50,6 +50,7 @@ import {
   ClockIcon,
   FolderGit2Icon,
   GitBranchIcon,
+  LayersIcon,
   MessageCircleQuestionIcon,
   PinIcon,
   PinOffIcon,
@@ -281,6 +282,7 @@ function SidebarThreadTooltip({
   thread,
   project,
   projectDisplayName,
+  workstreamName,
   environmentLabel,
   environmentMachine,
   providerEntry,
@@ -295,6 +297,7 @@ function SidebarThreadTooltip({
   thread: SidebarThreadSummary;
   project: ProjectFaviconProject | null;
   projectDisplayName: string | null;
+  workstreamName?: string | null;
   environmentLabel: string | null;
   environmentMachine: EnvironmentMachineKind;
   providerEntry: SidebarProviderEntry | null;
@@ -333,6 +336,12 @@ function SidebarThreadTooltip({
           <div className="flex min-w-0 items-center gap-2">
             {project ? <ProjectFavicon project={project} className="size-3 shrink-0" /> : null}
             <div className="min-w-0 truncate text-foreground/75">{projectDisplayName}</div>
+          </div>
+        ) : null}
+        {workstreamName ? (
+          <div className="flex min-w-0 items-center gap-2">
+            <LayersIcon className="size-3 shrink-0 stroke-muted-foreground" />
+            <div className="min-w-0 truncate text-foreground/75">{workstreamName}</div>
           </div>
         ) : null}
         {environmentLabel ? (
@@ -634,6 +643,10 @@ type SidebarThreadRowProps = {
   environmentMachine: EnvironmentMachineKind;
   project: EnvironmentProject | null;
   projectDisplayName: string | null;
+  /** Set when the row sits outside its workstream's folder, so the row names the workstream. */
+  workstreamName?: string | null;
+  /** A workstream folder mixes projects, so its rows name theirs on the second line. */
+  projectInMetaLine?: boolean;
   providerEntryByInstanceId: ReadonlyMap<string, SidebarProviderEntry>;
   timestampFormat: TimestampFormat;
   onThreadClick: (event: ReactMouseEvent, threadRef: ScopedThreadRef) => void;
@@ -906,6 +919,7 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
       thread={checkoutThread}
       project={props.project}
       projectDisplayName={props.projectDisplayName}
+      workstreamName={props.workstreamName ?? null}
       environmentLabel={props.environmentLabel}
       environmentMachine={props.environmentMachine}
       providerEntry={providerEntry}
@@ -1285,7 +1299,9 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
 
   const diff = latestRunDiff(thread);
   // Only the trailing icons would remain, so the row moves them to the title line instead.
+  const showProjectInMetaLine = props.projectInMetaLine === true && props.projectDisplayName;
   const metaLineEmpty =
+    !showProjectInMetaLine &&
     props.environmentLabel === null &&
     prBadge === null &&
     issueBadge === null &&
@@ -1293,6 +1309,14 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
     runningTerminalIds.length === 0;
   const metaLine = metaLineEmpty ? null : (
     <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-secondary-label text-xs">
+      {showProjectInMetaLine ? (
+        <>
+          {props.project ? (
+            <ProjectFavicon project={props.project} className="size-3.5 shrink-0" />
+          ) : null}
+          <span className="min-w-0 truncate">{props.projectDisplayName}</span>
+        </>
+      ) : null}
       {props.environmentLabel !== null ? (
         <>
           <EnvironmentMachineIcon
@@ -1399,6 +1423,21 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
             {title}
             {multiline ? titleLineIcons : null}
             {pinIndicator}
+            {props.workstreamName ? (
+              // Icon only, since slim rows have no room for a name beside the title.
+              <SharedTooltipTrigger
+                render={
+                  <span
+                    role="img"
+                    aria-label={gt("Workstream: {name}", { name: props.workstreamName })}
+                    className="inline-flex shrink-0 items-center text-sidebar-muted-foreground"
+                  />
+                }
+                label={<>{props.workstreamName}</>}
+              >
+                <LayersIcon aria-hidden className="size-3.5" />
+              </SharedTooltipTrigger>
+            ) : null}
             {multiline ? null : terminalStatusIcon}
             {multiline ? null : issueBadge}
             {isRegeneratingTitle ? (
@@ -1601,11 +1640,11 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
             {/* Left of the status slot, the pin would slide when hover swaps the
                 label for the wider row controls. */}
             {pinIndicator}
-            {props.projectDisplayName ? (
+            {props.projectDisplayName || props.workstreamName ? (
               <span
                 className={cn("min-w-0 flex-1 truncate font-normal text-secondary-label text-xs")}
               >
-                {props.projectDisplayName}
+                {[props.projectDisplayName, props.workstreamName].filter(Boolean).join(" · ")}
               </span>
             ) : (
               <span className="flex-1" />

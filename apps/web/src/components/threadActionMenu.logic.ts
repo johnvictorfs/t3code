@@ -1,4 +1,4 @@
-import type { ContextMenuItem } from "@t3tools/contracts";
+import type { ContextMenuItem, WorkstreamId } from "@t3tools/contracts";
 import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
 import { msg } from "gt-react";
 
@@ -20,6 +20,8 @@ export type ThreadActionMenuId =
   | "snooze"
   | `snooze:${string}`
   | "unsnooze"
+  | "move-to-workstream"
+  | `workstream:${string}`
   | "rename"
   | "regenerate-title"
   | "mark-unread"
@@ -127,6 +129,54 @@ export interface ThreadActionMenuState {
   readonly canShareWithGuest?: boolean;
   /** A No project thread with its own folder, on a server that can promote it. */
   readonly canTurnIntoProject?: boolean;
+  /** Absent where the thread's environment has no workstreams, which leaves the entry out. */
+  readonly workstreams?: {
+    /** The workstream the thread is in now, or null when it is in none. */
+    readonly currentId: WorkstreamId | null;
+    /** The environment's workstreams that are not archived. */
+    readonly options: ReadonlyArray<{ readonly id: WorkstreamId; readonly name: string }>;
+  };
+}
+
+const WORKSTREAM_ACTION_PREFIX = "workstream:";
+
+/** The workstream a `workstream:<id>` menu action picks. Null for `none`, `new` and other actions. */
+export function parseWorkstreamAction(action: string): WorkstreamId | null {
+  if (!action.startsWith(WORKSTREAM_ACTION_PREFIX)) {
+    return null;
+  }
+  const id = action.slice(WORKSTREAM_ACTION_PREFIX.length);
+  if (id === "none" || id === "new") {
+    return null;
+  }
+  return id as WorkstreamId;
+}
+
+function buildWorkstreamMenuItem(
+  workstreams: NonNullable<ThreadActionMenuState["workstreams"]>,
+  resolve: MessageResolver,
+): ContextMenuItem<ThreadActionMenuId> {
+  const hasPicks = workstreams.currentId !== null || workstreams.options.length > 0;
+  return {
+    id: "move-to-workstream",
+    label: resolve(msg("Move to workstream")),
+    icon: "layers",
+    children: [
+      ...(workstreams.currentId !== null
+        ? [{ id: "workstream:none" as const, label: resolve(msg("No workstream")) }]
+        : []),
+      ...workstreams.options.map((option) => ({
+        id: `workstream:${option.id}` as const,
+        label: option.name,
+        checked: option.id === workstreams.currentId,
+      })),
+      {
+        id: "workstream:new" as const,
+        label: resolve(msg("New workstream…")),
+        separatorBefore: hasPicks,
+      },
+    ],
+  };
 }
 
 /** Local navigation, read markers, and copying remain available to read-only clients. */
@@ -214,6 +264,7 @@ export function buildThreadActionMenuItems(
               },
         ]
       : []),
+    ...(state.workstreams ? [buildWorkstreamMenuItem(state.workstreams, resolve)] : []),
     {
       id: "rename",
       label: resolve(msg("Rename thread")),

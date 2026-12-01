@@ -2273,6 +2273,9 @@ export const layerWsRpc = (
                           ...(input.generateTitle === undefined
                             ? {}
                             : { generateTitle: input.generateTitle }),
+                          ...(input.workstreamId === undefined
+                            ? {}
+                            : { workstreamId: input.workstreamId }),
                           modelSelection: input.modelSelection,
                           runtimeMode: input.runtimeMode,
                           interactionMode: input.interactionMode,

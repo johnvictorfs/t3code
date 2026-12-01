@@ -30,6 +30,7 @@ import {
   type ScopedThreadRef,
   ThreadId,
   SnapShotSource,
+  WorkstreamId,
 } from "@t3tools/contracts";
 import {
   parseScopedProjectKey,
@@ -418,6 +419,7 @@ const PersistedDraftThreadState = Schema.Struct({
   envMode: DraftThreadEnvModeSchema,
   startFromOrigin: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   workspaceExplicit: Schema.optionalKey(Schema.Boolean),
+  workstreamId: Schema.optionalKey(WorkstreamId),
   checkoutPullRequest: Schema.optionalKey(
     Schema.Struct({ url: Schema.String, branch: Schema.String }),
   ),
@@ -520,6 +522,8 @@ export interface DraftSessionState {
   startFromOrigin: boolean;
   /** The user chose the workspace; without it a draft moving machine takes the new project's default. */
   workspaceExplicit?: true;
+  /** The workstream the thread joins when the draft is sent. */
+  workstreamId?: WorkstreamId;
   /** Linked to the thread when the draft is sent on this branch. */
   checkoutPullRequest?: DraftCheckoutPullRequest;
   /**
@@ -601,6 +605,8 @@ interface ComposerDraftStoreState {
       environmentSelection?: "auto" | "manual";
       loadBalancedEnvironmentId?: EnvironmentId | null;
       checkoutPullRequest?: DraftCheckoutPullRequest | null;
+      /** Null clears the pick. */
+      workstreamId?: WorkstreamId | null;
     },
   ) => void;
   setProjectDraftThreadId: (
@@ -619,6 +625,8 @@ interface ComposerDraftStoreState {
       environmentSelection?: "auto" | "manual";
       loadBalancedEnvironmentId?: EnvironmentId | null;
       checkoutPullRequest?: DraftCheckoutPullRequest | null;
+      /** Null clears the pick. */
+      workstreamId?: WorkstreamId | null;
     },
   ) => void;
   setDraftThreadContext: (
@@ -637,6 +645,8 @@ interface ComposerDraftStoreState {
       loadBalancedEnvironmentId?: EnvironmentId | null;
       checkoutPullRequest?: DraftCheckoutPullRequest | null;
       worktreeRepositories?: ReadonlyArray<string> | null;
+      /** Null clears the pick. */
+      workstreamId?: WorkstreamId | null;
     },
   ) => void;
   clearProjectDraftThreadId: (projectRef: ScopedProjectRef) => void;
@@ -1741,6 +1751,7 @@ function createDraftThreadState(
     environmentSelection?: "auto" | "manual";
     loadBalancedEnvironmentId?: EnvironmentId | null;
     checkoutPullRequest?: DraftCheckoutPullRequest | null;
+    workstreamId?: WorkstreamId | null;
   },
 ): DraftThreadState {
   const projectChanged =
@@ -1770,6 +1781,11 @@ function createDraftThreadState(
     options?.checkoutPullRequest,
     projectChanged,
   );
+  const workstreamId = resolveDraftWorkstreamId(
+    existingThread,
+    options?.workstreamId,
+    existingThread !== undefined && existingThread.environmentId !== projectRef.environmentId,
+  );
   return {
     threadId,
     environmentId: projectRef.environmentId,
@@ -1797,6 +1813,7 @@ function createDraftThreadState(
     ...((options?.workspaceExplicit ?? existingThread?.workspaceExplicit)
       ? { workspaceExplicit: true as const }
       : {}),
+    ...(workstreamId ? { workstreamId } : {}),
     ...(checkoutPullRequest ? { checkoutPullRequest } : {}),
     ...(!projectChanged && existingThread?.worktreeRepositories !== undefined
       ? { worktreeRepositories: existingThread.worktreeRepositories }
@@ -1822,6 +1839,16 @@ function resolveCheckoutPullRequest(
 ): DraftCheckoutPullRequest | undefined {
   if (explicit !== undefined) return explicit ?? undefined;
   return projectChanged ? undefined : existing?.checkoutPullRequest;
+}
+
+/** An explicit value wins. Workstreams belong to one environment, so a pick stays only within it. */
+function resolveDraftWorkstreamId(
+  existing: DraftThreadState | undefined,
+  explicit: WorkstreamId | null | undefined,
+  environmentChanged: boolean,
+): WorkstreamId | undefined {
+  if (explicit !== undefined) return explicit ?? undefined;
+  return environmentChanged ? undefined : existing?.workstreamId;
 }
 
 function checkoutPullRequestsEqual(
@@ -1862,6 +1889,7 @@ function draftThreadsEqual(left: DraftThreadState | undefined, right: DraftThrea
     left.envMode === right.envMode &&
     left.startFromOrigin === right.startFromOrigin &&
     left.workspaceExplicit === right.workspaceExplicit &&
+    left.workstreamId === right.workstreamId &&
     checkoutPullRequestsEqual(left.checkoutPullRequest, right.checkoutPullRequest) &&
     worktreeRepositoriesEqual(left.worktreeRepositories, right.worktreeRepositories) &&
     scopedThreadRefsEqual(left.promotedTo, right.promotedTo)
@@ -2027,6 +2055,10 @@ function normalizePersistedDraftThreads(
         envMode: normalizeDraftThreadEnvMode(candidateDraftThread.envMode, normalizedWorktreePath),
         startFromOrigin,
         ...(candidateDraftThread.workspaceExplicit === true ? { workspaceExplicit: true } : {}),
+        ...(typeof candidateDraftThread.workstreamId === "string" &&
+        candidateDraftThread.workstreamId.length > 0
+          ? { workstreamId: candidateDraftThread.workstreamId as WorkstreamId }
+          : {}),
         ...(candidateDraftThread.environmentSelection === "manual" ||
         candidateDraftThread.environmentSelection === "auto"
           ? { environmentSelection: candidateDraftThread.environmentSelection }
@@ -2817,6 +2849,9 @@ function toHydratedDraftThreadState(
     envMode: persistedDraftThread.envMode,
     startFromOrigin: persistedDraftThread.startFromOrigin,
     ...(persistedDraftThread.workspaceExplicit ? { workspaceExplicit: true } : {}),
+    ...(persistedDraftThread.workstreamId
+      ? { workstreamId: persistedDraftThread.workstreamId }
+      : {}),
     ...(persistedDraftThread.environmentSelection
       ? { environmentSelection: persistedDraftThread.environmentSelection }
       : {}),
@@ -3096,6 +3131,11 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               options.checkoutPullRequest,
               projectChanged,
             );
+            const workstreamId = resolveDraftWorkstreamId(
+              existing,
+              options.workstreamId,
+              nextProjectRef.environmentId !== existing.environmentId,
+            );
             const worktreeRepositories =
               options.worktreeRepositories === undefined
                 ? projectChanged
@@ -3128,6 +3168,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               ...((options.workspaceExplicit ?? existing.workspaceExplicit)
                 ? { workspaceExplicit: true as const }
                 : {}),
+              ...(workstreamId ? { workstreamId } : {}),
               ...(checkoutPullRequest ? { checkoutPullRequest } : {}),
               ...(worktreeRepositories ? { worktreeRepositories } : {}),
               promotedTo: existing.promotedTo ?? null,
@@ -3146,6 +3187,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               nextDraftThread.envMode === existing.envMode &&
               nextDraftThread.startFromOrigin === existing.startFromOrigin &&
               nextDraftThread.workspaceExplicit === existing.workspaceExplicit &&
+              nextDraftThread.workstreamId === existing.workstreamId &&
               checkoutPullRequestsEqual(
                 nextDraftThread.checkoutPullRequest,
                 existing.checkoutPullRequest,

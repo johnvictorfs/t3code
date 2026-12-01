@@ -1,4 +1,5 @@
 import { copySnapshot as copySnapshotToClipboard } from "./copySnapshot";
+import { WorkstreamContextChip } from "./WorkstreamContextChip";
 import { InlineAudioPreview } from "../files/InlineAudioPreview";
 import { filePreviewKind } from "@t3tools/shared/filePreview";
 import type { MarkdownExtensions } from "~/markdown/wordsHast";
@@ -1104,6 +1105,9 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
                 />
               </div>
             )}
+            {userMessage.workstreamContext ? (
+              <WorkstreamContextChip context={userMessage.workstreamContext} />
+            ) : null}
           </div>
         ) : null}
         {floatActions ? (

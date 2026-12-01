@@ -6,6 +6,7 @@ import {
   type ModelSelection,
   type RuntimeMode,
   type ThreadId,
+  type WorkstreamId,
 } from "@t3tools/contracts";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
@@ -56,6 +57,8 @@ interface MultipleModelSendInput {
   readonly runtimeMode: RuntimeMode;
   readonly startFromOrigin: boolean;
   readonly worktreeRepositories: ReadonlyArray<{ readonly path: string }> | undefined;
+  /** Moves a thread this send created into the draft's workstream, when it picked one. */
+  readonly workstreamId: WorkstreamId | null;
   readonly resetLocalDispatch: ReturnType<typeof useLocalDispatchState>["resetLocalDispatch"];
   readonly setThreadError: ReturnType<typeof makeThreadErrorSetter>;
 }
@@ -77,6 +80,7 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
     runtimeMode,
     startFromOrigin,
     worktreeRepositories,
+    workstreamId,
     resetLocalDispatch,
     setThreadError,
   } = input;
@@ -168,8 +172,8 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
             ]),
             model: target.selection.model,
             uncertainSubmissions: uncertainSubmissionsRef.current,
-            start: (targetThreadId) => {
-              return startThreadTurn({
+            start: async (targetThreadId) => {
+              const started = await startThreadTurn({
                 environmentId,
                 input: {
                   threadId: targetThreadId,
@@ -196,6 +200,7 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
                       branch,
                       worktreePath: null,
                       createdAt: createdAt,
+                      ...(workstreamId === null ? {} : { workstreamId }),
                     },
                     prepareWorktree: {
                       projectCwd: project.workspaceRoot,
@@ -209,6 +214,7 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
                   createdAt: createdAt,
                 },
               });
+              return started;
             },
             openThread: (threadId) =>
               void navigate({

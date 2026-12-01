@@ -20,6 +20,8 @@ function deferred<T>() {
 const state = vi.hoisted(() => ({
   granted: new Set<string>(),
   effects: [] as string[],
+  workstreamMoves: [] as Array<string | null>,
+  openWorkstreamDialog: vi.fn<(request: { onCreated?: (id: string) => void }) => void>(),
   completed: deferred<void>(),
   show: vi.fn<
     (
@@ -35,6 +37,15 @@ function recordEffect(action: string) {
 }
 
 vi.mock("../components/CustomSnoozeDialog", () => ({ requestCustomSnooze: vi.fn() }));
+vi.mock("../components/workstreams/workstreamDialogs", () => ({
+  openWorkstreamDialog: state.openWorkstreamDialog,
+}));
+vi.mock("../lib/workstreamSupport", () => ({
+  readEnvironmentSupportsWorkstreams: () => true,
+  readEnvironmentWorkstreams: () => ({
+    "workstream-a": { name: "Billing", order: 0, createdAt: "2026-01-01T00:00:00.000Z" },
+  }),
+}));
 vi.mock("react", () => ({
   useCallback: (callback: unknown) => callback,
   useMemo: (factory: () => unknown) => factory(),
@@ -121,8 +132,8 @@ vi.mock("./useSettings", () => ({
 }));
 vi.mock("./useThreadActions", () => ({
   canTurnThreadIntoProject: () => false,
-  useThreadActions: () =>
-    Object.fromEntries(
+  useThreadActions: () => ({
+    ...Object.fromEntries(
       [
         "markThreadUnread",
         "settleThread",
@@ -141,6 +152,12 @@ vi.mock("./useThreadActions", () => ({
         },
       ]),
     ),
+    setThreadWorkstream: async (_target: unknown, workstreamId: string | null) => {
+      state.workstreamMoves.push(workstreamId);
+      recordEffect("set-workstream");
+      return AsyncResult.success(undefined);
+    },
+  }),
 }));
 
 import { useThreadActionMenu } from "./useThreadActionMenu";
@@ -162,6 +179,8 @@ const createMenu = (options: { readonly onFind?: (threadRef: typeof target) => v
 beforeEach(() => {
   state.granted = new Set(["primary"]);
   state.effects = [];
+  state.workstreamMoves = [];
+  state.openWorkstreamDialog.mockReset();
   state.completed = deferred<void>();
   state.show.mockReset().mockResolvedValue(null);
 });
@@ -193,5 +212,24 @@ describe("thread menu permissions", () => {
     expect(items[0]?.disabled).not.toBe(true);
     expect(state.effects).toEqual(["find"]);
     expect(onFind).toHaveBeenCalledExactlyOnceWith(target);
+  });
+});
+
+describe("thread menu workstreams", () => {
+  it("moves the thread to the picked workstream", async () => {
+    state.granted.add("secondary");
+    state.show.mockResolvedValue("workstream:workstream-a");
+    createMenu().openMenu(position);
+    await state.completed.promise;
+    expect(state.workstreamMoves).toEqual(["workstream-a"]);
+  });
+
+  it("moves the thread into a workstream created from the menu, once it exists", async () => {
+    state.granted.add("secondary");
+    state.show.mockResolvedValue("workstream:new");
+    state.openWorkstreamDialog.mockImplementation((request) => request.onCreated?.("workstream-b"));
+    createMenu().openMenu(position);
+    await state.completed.promise;
+    expect(state.workstreamMoves).toEqual(["workstream-b"]);
   });
 });

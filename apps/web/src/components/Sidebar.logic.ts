@@ -24,7 +24,11 @@ import {
   type ResolvedKeybindingsConfig,
   type ScopedThreadRef,
   type ThreadId,
+  type Workstream,
+  type WorkstreamId,
+  type Workstreams,
 } from "@t3tools/contracts";
+import { resolveFolderWorkstream } from "@t3tools/client-runtime/state/workstreams";
 import type { SidebarProjectSortOrder, SidebarThreadSortOrder } from "@t3tools/contracts/settings";
 import type { AsyncResult } from "effect/reactivity";
 import {
@@ -1099,6 +1103,67 @@ export function groupSidebarThreadsByProject<
     folderByProject.get(`${thread.environmentId}:${thread.projectId}`)?.threads.push(thread);
   }
   return folders.filter((folder) => folder.threads.length > 0 || keepEmpty(folder.group));
+}
+
+export interface SidebarWorkstreamFolder<TThread> {
+  /** Unique across environments, since each environment keeps its own workstreams. */
+  readonly key: string;
+  readonly environmentId: EnvironmentId;
+  readonly id: WorkstreamId;
+  readonly workstream: Workstream;
+  readonly threads: TThread[];
+}
+
+function sidebarWorkstreamFolderKey(environmentId: EnvironmentId, id: WorkstreamId) {
+  return `workstream:${environmentId}:${id}`;
+}
+
+/**
+ * Splits active threads into workstream folders and the threads that stay ungrouped. Folders
+ * follow workstream order and exist only while they hold a thread; a thread keeps its input
+ * order. A thread in an archived or deleted workstream is ungrouped.
+ */
+export function groupSidebarThreadsByWorkstream<
+  TThread extends {
+    readonly environmentId: EnvironmentId;
+    readonly workstreamId?: WorkstreamId | null | undefined;
+  },
+>(
+  threads: readonly TThread[],
+  workstreamsByEnvironment: ReadonlyMap<EnvironmentId, Workstreams>,
+): { folders: Array<SidebarWorkstreamFolder<TThread>>; ungrouped: TThread[] } {
+  const folderByKey = new Map<string, SidebarWorkstreamFolder<TThread>>();
+  const ungrouped: TThread[] = [];
+  for (const thread of threads) {
+    const entry = resolveFolderWorkstream(
+      thread,
+      workstreamsByEnvironment.get(thread.environmentId),
+    );
+    if (entry === null) {
+      ungrouped.push(thread);
+      continue;
+    }
+    const key = sidebarWorkstreamFolderKey(thread.environmentId, entry.id);
+    const folder = folderByKey.get(key);
+    if (folder === undefined) {
+      folderByKey.set(key, {
+        key,
+        environmentId: thread.environmentId,
+        id: entry.id,
+        workstream: entry.workstream,
+        threads: [thread],
+      });
+    } else {
+      folder.threads.push(thread);
+    }
+  }
+  const folders = [...folderByKey.values()].toSorted(
+    (left, right) =>
+      left.workstream.order - right.workstream.order ||
+      left.workstream.createdAt.localeCompare(right.workstream.createdAt) ||
+      left.key.localeCompare(right.key),
+  );
+  return { folders, ungrouped };
 }
 
 export type SidebarV2TopStatusKind =

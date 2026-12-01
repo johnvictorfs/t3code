@@ -40,6 +40,7 @@ import {
   RunId,
   ScheduledTaskId,
   ThreadId,
+  WorkstreamId,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as DateTime from "effect/DateTime";
@@ -3842,6 +3843,30 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       // Tags are not activity, so the thread keeps its place in thread lists.
       assert.equal(
         DateTime.toEpochMillis(taggedShell.updatedAt),
+        DateTime.toEpochMillis(untaggedShell.updatedAt),
+      );
+
+      const workstreamId = WorkstreamId.make("runtime-layer-workstream");
+      for (const [step, value] of [
+        ["add", workstreamId],
+        ["retry", workstreamId],
+        ["remove", null],
+      ] as const) {
+        yield* orchestrator.dispatch({
+          type: "thread.workstream.set",
+          commandId: CommandId.make(`runtime-layer-lifecycle-workstream-${step}`),
+          threadId,
+          workstreamId: value,
+        });
+        assert.equal(
+          shellOf(yield* orchestrator.getShellSnapshot()).workstreamId ?? null,
+          value,
+          step,
+        );
+      }
+      // Moving a thread between workstreams is not activity, so it keeps its place in thread lists.
+      assert.equal(
+        DateTime.toEpochMillis(shellOf(yield* orchestrator.getShellSnapshot()).updatedAt),
         DateTime.toEpochMillis(untaggedShell.updatedAt),
       );
 

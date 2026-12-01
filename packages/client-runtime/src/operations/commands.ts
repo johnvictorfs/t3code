@@ -27,6 +27,7 @@ import {
   type RuntimeMode,
   type RuntimeRequestId,
   type ThreadId,
+  type WorkstreamId,
   type ThreadEnvMode,
   type UploadChatAttachment,
   type GuestMessageId,
@@ -99,6 +100,7 @@ export interface CreateThreadInput extends CommandMetadata {
   readonly interactionMode: ProviderInteractionMode;
   readonly branch: string | null;
   readonly worktreePath: string | null;
+  readonly workstreamId?: WorkstreamId;
 }
 
 export interface ThreadCommandInput extends CommandMetadata {
@@ -177,6 +179,7 @@ interface StartThreadBootstrap {
     readonly branch: string | null;
     readonly worktreePath: string | null;
     readonly createdAt: string;
+    readonly workstreamId?: WorkstreamId;
   };
   readonly prepareWorktree?: {
     readonly requireWorktree?: boolean;
@@ -514,6 +517,7 @@ export const createThread = Effect.fn("EnvironmentCommands.createThread")(functi
     interactionMode: input.interactionMode,
     branch: input.branch,
     worktreePath: input.worktreePath,
+    ...(input.workstreamId === undefined ? {} : { workstreamId: input.workstreamId }),
   });
 });
 
@@ -635,6 +639,21 @@ export const reorderPinnedThread = Effect.fn("EnvironmentCommands.reorderPinnedT
     commandId,
     threadId: input.threadId,
     orderKey: input.orderKey,
+  });
+});
+
+export interface SetThreadWorkstreamInput extends ThreadCommandInput {
+  /** Null moves the thread out of its workstream. */
+  readonly workstreamId: WorkstreamId | null;
+}
+export const setThreadWorkstream = Effect.fn("EnvironmentCommands.setThreadWorkstream")(function* (
+  input: SetThreadWorkstreamInput,
+) {
+  return yield* dispatch({
+    type: "thread.workstream.set",
+    commandId: yield* allocateCommandId(input),
+    threadId: input.threadId,
+    workstreamId: input.workstreamId,
   });
 });
 
@@ -833,6 +852,7 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
       projectId: thread.projectId,
       title: input.titleSeed ?? thread.title,
       generateTitle: input.titleSeed !== undefined,
+      ...(bootstrap?.workstreamId === undefined ? {} : { workstreamId: bootstrap.workstreamId }),
       modelSelection: input.modelSelection ?? thread.modelSelection,
       runtimeMode: input.runtimeMode,
       interactionMode: input.interactionMode,

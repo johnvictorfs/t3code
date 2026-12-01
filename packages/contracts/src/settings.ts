@@ -21,7 +21,9 @@ import {
   ThreadId,
   TrimmedNonEmptyString,
   TrimmedString,
+  WorkstreamId,
 } from "./baseSchemas.ts";
+import { Workstream } from "./workstreams.ts";
 import { UsageLimitSourceId } from "./usageLimitSourceId.ts";
 import { UsageModelFilter } from "./usage.ts";
 import { SecretProviderId, SecretProviderSlug } from "./secretReference.ts";
@@ -1656,6 +1658,11 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
 
+  /** Named thread groups, keyed by id. Threads point at them with `workstreamId`. */
+  workstreams: Schema.Record(WorkstreamId, Workstream).pipe(
+    Schema.withDecodingDefault(Effect.succeed({})),
+  ),
+
   /** Sent by the Usage tab with each summary request to this environment; edit in settings.json. Invalid values are ignored. */
   usageModelFilter: ForwardCompatibleOptional(UsageModelFilter),
 });
@@ -2049,6 +2056,9 @@ export const ServerSettingsPatch = Schema.Struct({
   usageModelAliases: Schema.optionalKey(
     Schema.Record(TrimmedNonEmptyString, Schema.NullOr(TrimmedNonEmptyString)),
   ),
+
+  // Each entry replaces the stored one; null deletes it.
+  workstreams: Schema.optionalKey(Schema.Record(WorkstreamId, Schema.NullOr(Workstream))),
 });
 export type ServerSettingsPatch = typeof ServerSettingsPatch.Type;
 
