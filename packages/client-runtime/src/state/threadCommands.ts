@@ -365,7 +365,7 @@ export function createThreadEnvironmentAtoms<R, E>(
     }),
     setWorkstream: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:set-workstream",
-      execute: setThreadWorkstream,
+      execute: withShellReceipt(setThreadWorkstream),
       scheduler,
       concurrency,
     }),

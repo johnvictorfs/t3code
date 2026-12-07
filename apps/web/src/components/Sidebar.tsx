@@ -3013,11 +3013,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         const clicked = await settlePromise(() =>
           api.contextMenu.show(
             [
-              { id: "new-thread", label: gt("New thread") },
-              { id: "edit", label: gt("Edit workstream…"), icon: "settings" },
+              { id: "new-thread", label: gt`New thread` },
+              { id: "edit", label: gt`Edit workstream…`, icon: "settings" },
               {
                 id: "settle",
-                label: gt("Settle all ({count})", { count }),
+                label: gt`Settle all (${{ count }})`,
                 separatorBefore: true,
                 disabled: settlingThreads.length === 0 || !canOperateThreads(settlingThreads, true),
               },
@@ -3025,7 +3025,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 ? [
                     {
                       id: "snooze",
-                      label: gt("Snooze all ({count})", { count }),
+                      label: gt`Snooze all (${{ count }})`,
                       disabled: !canOperateThreads(folderThreads, true),
                       children: [
                         ...snoozePresets.map((preset) => ({
@@ -3035,7 +3035,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         })),
                         {
                           id: "snooze:custom",
-                          label: gt("Custom…"),
+                          label: gt`Custom…`,
                           separatorBefore: snoozePresets.length > 0,
                         },
                       ],
@@ -3044,17 +3044,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 : []),
               {
                 id: "move-up",
-                label: gt("Move up"),
+                label: gt`Move up`,
                 separatorBefore: true,
                 disabled: folderAbove === undefined,
               },
               {
                 id: "move-down",
-                label: gt("Move down"),
+                label: gt`Move down`,
                 disabled: folderBelow === undefined,
               },
-              { id: "archive", label: gt("Archive workstream"), separatorBefore: true },
-              { id: "manage", label: gt("Manage workstreams…") },
+              { id: "archive", label: gt`Archive workstream`, separatorBefore: true },
+              { id: "manage", label: gt`Manage workstreams…` },
             ],
             position,
             source,
@@ -3104,8 +3104,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             toastManager.add(
               stackedThreadToast({
                 type: "error",
-                title: gt("Failed to snooze threads"),
-                description: thrownErrorMessage(failure.error, m) ?? gt("An error occurred."),
+                title: gt`Failed to snooze threads`,
+                description: thrownErrorMessage(failure.error, m) ?? gt`An error occurred.`,
               }),
             );
           }
@@ -3141,7 +3141,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           });
           if (result._tag !== "Success") return;
           showWorkstreamUndoToast({
-            title: gt("Workstream archived"),
+            title: gt`Workstream archived`,
             workstreamName: folder.workstream.name,
             onUndo: () =>
               void updateWorkstreamSettings({

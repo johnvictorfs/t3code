@@ -1661,8 +1661,8 @@ function OpenCommandPaletteDialog(props: {
     kind: "action",
     value: "action:manage-workstreams",
     searchTerms: ["workstream", "group", "folder", "organize", "threads"],
-    title: gt("Manage workstreams"),
-    description: gt("Create, reorder, edit and archive groups of threads"),
+    title: gt`Manage workstreams`,
+    description: gt`Create, reorder, edit and archive groups of threads`,
     icon: <LayersIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       openWorkstreamsManager();

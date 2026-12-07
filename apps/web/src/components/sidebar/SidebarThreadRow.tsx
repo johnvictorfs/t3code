@@ -1581,7 +1581,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       render={
         <span
           role="img"
-          aria-label={gt("Workstream: {name}", { name: props.workstreamName })}
+          aria-label={gt`Workstream: ${{ name: props.workstreamName }}`}
           className="inline-flex shrink-0 items-center text-sidebar-muted-foreground"
         />
       }

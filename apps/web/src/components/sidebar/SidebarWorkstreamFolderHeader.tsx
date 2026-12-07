@@ -27,10 +27,10 @@ const FOLDER_DOT_CLASS_NAME = {
 } as const;
 
 const FOLDER_DOT_LABEL = {
-  attention: msg(", needs you", { $context: "workstream folder status, read after its name" }),
-  failed: msg(", failed", { $context: "workstream folder status, read after its name" }),
-  unread: msg(", done", { $context: "workstream folder status, read after its name" }),
-  working: msg(", working", { $context: "workstream folder status, read after its name" }),
+  attention: msg({ context: "workstream folder status, read after its name" })`, needs you`,
+  failed: msg({ context: "workstream folder status, read after its name" })`, failed`,
+  unread: msg({ context: "workstream folder status, read after its name" })`, done`,
+  working: msg({ context: "workstream folder status, read after its name" })`, working`,
 } as const;
 
 export type SidebarWorkstreamFolderRef = Omit<
@@ -146,7 +146,7 @@ export const SidebarWorkstreamFolderHeader = memo(function SidebarWorkstreamFold
               data-sidebar-action-for={rowId}
               size="icon-xs"
               variant="ghost-muted"
-              aria-label={gt("Edit {workstream}", { workstream: name })}
+              aria-label={gt`Edit ${{ workstream: name }}`}
               onClick={() => props.onEdit(folder)}
             />
           }
@@ -166,7 +166,7 @@ export const SidebarWorkstreamFolderHeader = memo(function SidebarWorkstreamFold
               data-sidebar-action-for={rowId}
               size="icon-xs"
               variant="ghost-muted"
-              aria-label={gt("New thread in {workstream}", { workstream: name })}
+              aria-label={gt`New thread in ${{ workstream: name }}`}
               onClick={() => props.onNewThread(folder)}
             />
           }

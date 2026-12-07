@@ -162,7 +162,7 @@ function CreateWorkstreamBody({
             id={nameId}
             ref={nameRef}
             maxLength={WORKSTREAM_NAME_MAX_LENGTH}
-            placeholder={gt("Billing migration")}
+            placeholder={gt`Billing migration`}
             value={name}
             readOnly={pending}
             onChange={(event) => setName(event.target.value)}
@@ -337,7 +337,7 @@ function EditWorkstreamBody({
                   <T>Brief</T>
                 </Label>
                 <span className="text-muted-foreground text-xs tabular-nums">
-                  {gt("{count} / {max}", { count: brief.length, max: WORKSTREAM_BRIEF_MAX_LENGTH })}
+                  {gt`${{ count: brief.length }} / ${{ max: WORKSTREAM_BRIEF_MAX_LENGTH }}`}
                 </span>
               </div>
               <Textarea
@@ -454,7 +454,7 @@ function WorkstreamResourcesField({
           id={inputId}
           value={draft}
           maxLength={WORKSTREAM_RESOURCE_MAX_LENGTH}
-          placeholder={gt("A file or folder path, or a pull request or issue link")}
+          placeholder={gt`A file or folder path, or a pull request or issue link`}
           readOnly={disabled}
           disabled={full}
           onChange={(event) => setDraft(event.target.value)}
@@ -506,7 +506,7 @@ function WorkstreamResourcesField({
                   type="button"
                   size="icon-xs"
                   variant="ghost-muted"
-                  aria-label={gt("Remove {resource}", { resource: info.label })}
+                  aria-label={gt`Remove ${{ resource: info.label }}`}
                   disabled={disabled}
                   onClick={() => onChange(resources.filter((entry) => entry !== resource))}
                 >

@@ -745,8 +745,6 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "thread.tag.set":
     case "thread.group.set":
     case "thread.tool-overrides.set":
-  }),
-  Schema.Struct({
     case "thread.workstream.set":
     case "thread.visit":
     case "thread.mark-unread":
@@ -4835,8 +4833,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           | "thread.tag.set"
           | "thread.group.set"
           | "thread.tool-overrides.set"
-  }),
-  Schema.Struct({
           | "thread.workstream.set"
           | "thread.active.reorder"
           | "thread.mark-unread"
@@ -6220,8 +6216,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           return "thread.tags-updated" as const;
         case "thread.tool-overrides.set":
           return "thread.tool-overrides-updated" as const;
-  }),
-  Schema.Struct({
         case "thread.workstream.set":
           return "thread.workstream-updated" as const;
         case "thread.mark-unread":
@@ -18068,8 +18062,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "thread.tag.set":
       case "thread.group.set":
       case "thread.tool-overrides.set":
-  }),
-  Schema.Struct({
       case "thread.workstream.set":
       case "thread.mark-unread":
       case "thread.pull-request.link":

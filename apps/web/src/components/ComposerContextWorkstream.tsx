@@ -56,7 +56,7 @@ export function ComposerContextWorkstream(props: {
   // A pick that was archived or deleted since reads as none, and is not sent.
   const picked = workstreams.find((entry) => entry.id === pickedId) ?? null;
   const items = [
-    { value: NO_WORKSTREAM, label: gt("No workstream") },
+    { value: NO_WORKSTREAM, label: gt`No workstream` },
     ...workstreams.map((entry) => ({ value: entry.id, label: entry.workstream.name })),
   ];
 
@@ -77,7 +77,7 @@ export function ComposerContextWorkstream(props: {
           <ComposerSelectControl
             size="xs"
             className="min-w-0 shrink"
-            aria-label={gt("Workstream")}
+            aria-label={gt`Workstream`}
             data-composer-context-control
             onMouseDownCapture={stopContextMenuMouseDown}
           />
@@ -106,7 +106,7 @@ export function ComposerContextWorkstream(props: {
           <SelectItem value={NO_WORKSTREAM}>
             <span className="inline-flex items-center gap-1.5">
               <LayersIcon aria-hidden className="size-3" />
-              {gt("No workstream")}
+              {gt`No workstream`}
             </span>
           </SelectItem>
           {workstreams.map((entry) => (
