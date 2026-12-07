@@ -1,7 +1,7 @@
 import { moveWorkstreamId, type WorkstreamEntry } from "@t3tools/client-runtime/state/workstreams";
 import type { EnvironmentId, EnvironmentMachineKind, WorkstreamId } from "@t3tools/contracts";
 import { ArrowDownIcon, ArrowUpIcon, PencilIcon, PlusIcon } from "lucide-react";
-import { T, useGT } from "gt-react";
+import { T, part, plural, useGT } from "gt-react";
 import { useState } from "react";
 
 import { useWorkstreamActions } from "~/hooks/useWorkstreams";
@@ -155,9 +155,13 @@ function EnvironmentWorkstreams({
               />
               <span className="min-w-0 flex-1 truncate text-sm">{entry.workstream.name}</span>
               <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
-                {gt("{count, plural, one {{count} thread} other {{count} threads}}", {
-                  count: threadCounts.get(entry.id) ?? 0,
-                })}
+                {gt`${plural(
+                  { count: threadCounts.get(entry.id) ?? 0 },
+                  {
+                    one: part`${{ count: threadCounts.get(entry.id) ?? 0 }} thread`,
+                    other: part`${{ count: threadCounts.get(entry.id) ?? 0 }} threads`,
+                  },
+                )}`}
               </span>
               <SharedTooltipTrigger
                 render={
@@ -165,14 +169,14 @@ function EnvironmentWorkstreams({
                     type="button"
                     size="icon-xs"
                     variant="ghost-muted"
-                    aria-label={gt("Move {name} up", { name: entry.workstream.name })}
+                    aria-label={gt`Move ${{ name: entry.workstream.name }} up`}
                     disabled={index === 0}
                     onClick={() =>
                       void actions.reorder(moveWorkstreamId(activeIds, entry.id, index - 1))
                     }
                   />
                 }
-                label={gt("Move up")}
+                label={gt`Move up`}
               >
                 <ArrowUpIcon aria-hidden />
               </SharedTooltipTrigger>
@@ -182,14 +186,14 @@ function EnvironmentWorkstreams({
                     type="button"
                     size="icon-xs"
                     variant="ghost-muted"
-                    aria-label={gt("Move {name} down", { name: entry.workstream.name })}
+                    aria-label={gt`Move ${{ name: entry.workstream.name }} down`}
                     disabled={index === activeIds.length - 1}
                     onClick={() =>
                       void actions.reorder(moveWorkstreamId(activeIds, entry.id, index + 1))
                     }
                   />
                 }
-                label={gt("Move down")}
+                label={gt`Move down`}
               >
                 <ArrowDownIcon aria-hidden />
               </SharedTooltipTrigger>
@@ -199,11 +203,11 @@ function EnvironmentWorkstreams({
                     type="button"
                     size="icon-xs"
                     variant="ghost-muted"
-                    aria-label={gt("Edit {name}", { name: entry.workstream.name })}
+                    aria-label={gt`Edit ${{ name: entry.workstream.name }}`}
                     onClick={() => onEdit({ environmentId, workstreamId: entry.id })}
                   />
                 }
-                label={gt("Edit")}
+                label={gt`Edit`}
               >
                 <PencilIcon aria-hidden />
               </SharedTooltipTrigger>
