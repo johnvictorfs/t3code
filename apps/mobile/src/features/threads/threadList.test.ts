@@ -50,6 +50,7 @@ import {
   resolveThreadListRowStatus,
   resolveThreadListStatus,
   resolveThreadListWokeAt,
+  threadListRowAccessibilityLabel,
   threadListRowsAreEqual,
   threadHasUnseenCompletion,
 } from "@t3tools/client-runtime/state/thread-list";
