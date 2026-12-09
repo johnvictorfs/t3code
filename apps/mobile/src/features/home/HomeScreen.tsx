@@ -719,8 +719,8 @@ export function HomeScreen(props: HomeScreenProps) {
           pane={sidebarSurface ? "sidebar" : "screen"}
           name={item.folder.name}
           environmentLabel={
-            Object.keys(props.savedConnectionsById).length > 1
-              ? (props.savedConnectionsById[item.folder.environmentId]?.environmentLabel ?? null)
+            environmentLabelsById.size > 1
+              ? (environmentLabelsById.get(item.folder.environmentId) ?? null)
               : null
           }
           environmentMachine={machineByEnvironmentId.get(item.folder.environmentId)}

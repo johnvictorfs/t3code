@@ -22,6 +22,8 @@ vi.mock("../../state/threads", () => ({
 }));
 vi.mock("../../state/atom-registry", () => ({ appAtomRegistry: undefined }));
 
+const NO_WORKSTREAMS = new Map<never, never>();
+
 it("reuses a large thread list across tab renders and updates when its inputs change", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   using _globals = { [Symbol.dispose]: () => vi.unstubAllGlobals() };
@@ -328,6 +330,7 @@ it("keeps list layout, resolvers, and unaffected rows stable across 12 hosts bec
       threads,
       pendingTasks,
       environmentId: null,
+      workstreamsByEnvironmentId: envs.workstreamsByEnvironmentId,
       projectRefs: null,
       searchQuery: "",
       searchMatches,
@@ -533,6 +536,7 @@ it("computes per-row reorderSupported accurately across single pinned, active, s
       threads,
       pendingTasks,
       environmentId: props.environmentId,
+      workstreamsByEnvironmentId: NO_WORKSTREAMS,
       projectRefs: null,
       searchQuery: props.searchQuery,
       searchMatches,
@@ -704,6 +708,8 @@ it("anchors a scrolled thread list only when new active chats are inserted", () 
     pinned,
     wokeAt: null,
     isLast: false,
+    workstreamName: null,
+    workstreamFolderKey: null,
   });
   const list = (ids: ReadonlyArray<ReturnType<typeof row>>) =>
     buildThreadListV2ListItems({

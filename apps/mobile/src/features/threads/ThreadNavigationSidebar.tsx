@@ -698,8 +698,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             pane="sidebar"
             name={item.folder.name}
             environmentLabel={
-              Object.keys(savedConnectionsById).length > 1
-                ? (savedConnectionsById[item.folder.environmentId]?.environmentLabel ?? null)
+              environmentLabelsById.size > 1
+                ? (environmentLabelsById.get(item.folder.environmentId) ?? null)
                 : null
             }
             environmentMachine={machineByEnvironmentId.get(item.folder.environmentId)}
