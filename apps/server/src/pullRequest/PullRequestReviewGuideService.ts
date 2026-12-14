@@ -17,6 +17,7 @@ import type { RepositoryIdentity } from "@t3tools/contracts/environment";
 import {
   PullRequestOperationError,
   type PullRequestDetail,
+  type PullRequestProjectionsInput,
   type PullRequestRef,
   type PullRequestStack,
 } from "@t3tools/contracts/pullRequest";
@@ -24,6 +25,7 @@ import type {
   PullRequestReviewGuide,
   PullRequestReviewGuideResult,
   PullRequestReviewGuideRun,
+  ReviewGuideProjections,
 } from "@t3tools/contracts/pullRequestReviewGuide";
 import type { ThreadPullRequestKey } from "@t3tools/contracts/threadPullRequest";
 import type { ReviewGuideStackLayer } from "@t3tools/provider-core/server/textGeneration";
@@ -49,6 +51,7 @@ import { makeGuideProjections } from "./reviewGuideProjections.ts";
 
 const COMMIT_HASH_PATTERN = /^[0-9a-f]{7,64}$/;
 const encodePath = Schema.encodeSync(Schema.fromJsonString(Schema.String));
+const isPullRequestOperationError = Schema.is(PullRequestOperationError);
 
 /** Follows first parents from `baseTip` past every commit in `revList`, the ones containing the head. */
 const commitBeforeLanding = (revList: string, baseTip: string) => {
@@ -67,6 +70,9 @@ const commitBeforeLanding = (revList: string, baseTip: string) => {
 export class PullRequestReviewGuideService extends Context.Service<
   PullRequestReviewGuideService,
   {
+    readonly projections: (
+      input: PullRequestProjectionsInput,
+    ) => Effect.Effect<ReviewGuideProjections, PullRequestService.PullRequestError>;
     readonly get: (
       input: PullRequestRef,
     ) => Effect.Effect<PullRequestReviewGuideResult, PullRequestService.PullRequestError>;
@@ -413,45 +419,104 @@ const make = Effect.gen(function* () {
     return { path, baseCommit, headCommit: resolvedHead.commitSha, stack: layers };
   });
 
+  const diff = (cwd: string, baseCommit: string, args: ReadonlyArray<string>) =>
+    git
+      .execute({
+        operation: "PullRequestReviewGuideService.readChange",
+        cwd,
+        // Override user diff settings that hide submodule updates or change the headers the parser reads.
+        args: [
+          "-c",
+          "core.quotePath=false",
+          "diff",
+          "--ignore-submodules=none",
+          "--submodule=short",
+          ...PATCH_RENDER_PREFIX_ARGS,
+          ...args,
+          `${baseCommit}...HEAD`,
+        ],
+        timeoutMs: 60_000,
+        maxOutputBytes: 64 * 1024 * 1024,
+      })
+      .pipe(
+        Effect.flatMap((result) =>
+          result.stdoutTruncated
+            ? Effect.fail(
+                new PullRequestOperationError({
+                  operation: "generateReviewGuide",
+                  detail: "The pull request diff exceeded the guide's size limit.",
+                }),
+              )
+            : Effect.succeed(result.stdout),
+        ),
+      );
+  const changedPaths = (cwd: string, base: string) =>
+    diff(cwd, base, ["--name-only", "-z"]);
+
+  const projectionSlots = yield* Semaphore.make(2);
+  const projections: PullRequestReviewGuideService["Service"]["projections"] = Effect.fn(
+    "PullRequestReviewGuideService.projections",
+  )(
+    function* ({ headSha, baseBranch, viewerId, ...input }: PullRequestProjectionsInput) {
+      const { key, workspaceRoot, identity } = yield* keyFor(input);
+      const locator = yield* requireOwnRepository(key, identity);
+      const detail = yield* pullRequests.detail(input);
+      if (detail.headSha !== headSha || detail.baseBranch !== baseBranch) {
+        return yield* new PullRequestOperationError({
+          operation: "projections",
+          detail: "The pull request changed. Refresh it to see the latest projections.",
+        });
+      }
+      const checkout = yield* checkoutHead(
+        workspaceRoot,
+        locator,
+        detail,
+        headSha,
+        null,
+        yield* random.uuidV4(),
+      );
+      const names = yield* changedPaths(checkout.path, checkout.baseCommit);
+      const { files } = parseReviewGuideChange(names, "");
+      const result = yield* projectChange(
+        checkout.path,
+        checkout.baseCommit,
+        checkout.headCommit,
+        files,
+        viewerId,
+      );
+      if (viewerId !== undefined) {
+        if (!("html" in result) || !result.html) {
+          return yield* new PullRequestOperationError({
+            operation: "projections",
+            detail:
+              "Could not open this comparison. Check the Projections CLI on the server and retry.",
+          });
+        }
+        return result;
+      }
+      return { ...result, files };
+    },
+    Effect.scoped,
+    projectionSlots.withPermits(1),
+    Effect.mapError((cause) =>
+      isPullRequestOperationError(cause)
+        ? cause
+        : new PullRequestOperationError({
+            operation: "projections",
+            detail: "Could not compare the pull request revisions.",
+            cause,
+          }),
+    ),
+  );
+
   const readChange = Effect.fn("PullRequestReviewGuideService.readChange")(function* (
     cwd: string,
     baseCommit: string,
   ) {
-    const diff = (args: ReadonlyArray<string>) =>
-      git
-        .execute({
-          operation: "PullRequestReviewGuideService.readChange",
-          cwd,
-          // Override user diff settings that hide submodule updates or change the headers the parser reads.
-          args: [
-            "-c",
-            "core.quotePath=false",
-            "diff",
-            "--ignore-submodules=none",
-            "--submodule=short",
-            ...PATCH_RENDER_PREFIX_ARGS,
-            ...args,
-            `${baseCommit}...HEAD`,
-          ],
-          timeoutMs: 60_000,
-          maxOutputBytes: 64 * 1024 * 1024,
-        })
-        .pipe(
-          Effect.flatMap((result) =>
-            result.stdoutTruncated
-              ? Effect.fail(
-                  new PullRequestOperationError({
-                    operation: "generateReviewGuide",
-                    detail: "The pull request diff exceeded the guide's size limit.",
-                  }),
-                )
-              : Effect.succeed(result.stdout),
-          ),
-        );
     const [nameOnly, patch] = yield* Effect.all(
       [
-        diff(["--name-only", "-z"]),
-        diff([
+        changedPaths(cwd, baseCommit),
+        diff(cwd, baseCommit, [
           "--unified=0",
           "--inter-hunk-context=0",
           "--no-color",
@@ -500,7 +565,7 @@ const make = Effect.gen(function* () {
       providers,
       input.projectId,
     );
-    const { generated, change, projections } = yield* checkoutHead(
+    const { generated, change } = yield* checkoutHead(
       workspaceRoot,
       locator,
       detail,
@@ -512,27 +577,16 @@ const make = Effect.gen(function* () {
       Effect.flatMap((checkout) =>
         Effect.gen(function* () {
           const { change, diffPath } = yield* readChange(checkout.path, checkout.baseCommit);
-          return yield* Effect.all(
-            {
-              change: Effect.succeed(change),
-              generated: textGeneration.generateReviewGuide({
-                ...reviewGuideInputFromPullRequest(detail, activity, checkout.baseCommit, diffPath),
-                cwd: checkout.path,
-                projectCwd: workspaceRoot,
-                modelSelection,
-                projectId: input.projectId,
-                instructions: projectSettings.reviewGuideInstructions,
-                stack: checkout.stack,
-              }),
-              projections: projectChange(
-                checkout.path,
-                checkout.baseCommit,
-                checkout.headCommit,
-                change.files,
-              ),
-            },
-            { concurrency: "unbounded" },
-          );
+          const generated = yield* textGeneration.generateReviewGuide({
+            ...reviewGuideInputFromPullRequest(detail, activity, checkout.baseCommit, diffPath),
+            cwd: checkout.path,
+            projectCwd: workspaceRoot,
+            modelSelection,
+            projectId: input.projectId,
+            instructions: projectSettings.reviewGuideInstructions,
+            stack: checkout.stack,
+          });
+          return { generated, change };
         }),
       ),
       Effect.scoped,
@@ -550,7 +604,6 @@ const make = Effect.gen(function* () {
       generatedAt: yield* nowIso,
       modelSelection,
       ...normalized,
-      projections,
     };
     yield* ownership.withPermits(1)(
       Effect.gen(function* () {
@@ -664,7 +717,7 @@ const make = Effect.gen(function* () {
     return { guide: stored, run: running, currentHeadSha, started: true };
   });
 
-  return PullRequestReviewGuideService.of({ get, generate });
+  return PullRequestReviewGuideService.of({ get, generate, projections });
 });
 
 export const layer = Layer.effect(PullRequestReviewGuideService, make);

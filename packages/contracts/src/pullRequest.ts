@@ -501,6 +501,14 @@ export const PullRequestArtifacts = Schema.Struct({
 });
 export type PullRequestArtifacts = typeof PullRequestArtifacts.Type;
 
+export const PullRequestProjectionsInput = Schema.Struct({
+  ...PullRequestRef.fields,
+  viewerId: Schema.optionalKey(TrimmedNonEmptyString),
+  headSha: TrimmedNonEmptyString,
+  baseBranch: GitRefName,
+});
+export type PullRequestProjectionsInput = typeof PullRequestProjectionsInput.Type;
+
 /** `query` asks the host for matches past the first page of candidates. */
 export const PullRequestReviewerCandidatesInput = Schema.Struct({
   ...PullRequestRef.fields,

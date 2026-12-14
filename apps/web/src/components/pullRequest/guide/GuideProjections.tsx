@@ -55,14 +55,19 @@ export function GuideProjections({
   stops,
   onOpenFile,
 }: {
-  projections: ReviewGuideProjections;
+  projections: ReviewGuideProjections | undefined;
   stops: readonly PullRequestReviewGuideStop[];
   onOpenFile: (path: string) => void;
 }) {
-  const exportsByPath = new Map(projections.exports?.map((item) => [item.path, item]));
+  const exportsByPath = new Map(projections?.exports?.map((item) => [item.path, item]));
+  const groups = stops.map((stop) => ({ stop, paths: stopFilePaths(stop) }));
+  const covered = new Set(groups.flatMap(({ paths }) => paths));
+  const remaining = (projections?.files ?? [...exportsByPath.keys()]).filter(
+    (path) => !covered.has(path),
+  );
   return (
     <>
-      {projections.typescriptApiUnavailable ? (
+      {projections?.typescriptApiUnavailable ? (
         <p className="text-xs text-muted-foreground">
           <T>
             The TypeScript API diagram is unavailable. The guide compares export names without
@@ -70,18 +75,19 @@ export function GuideProjections({
           </T>
         </p>
       ) : null}
-      {stops.map((stop, index) => {
-        const paths = stopFilePaths(stop);
+      {[...groups, { stop: null, paths: remaining }].map(({ stop, paths }, index) => {
         if (!paths.length) {
           return null;
         }
-        const evidence = new Set(stop.flow?.map((edge) => edge.path));
+        const evidence = new Set(stop?.flow?.map((edge) => edge.path));
         return (
-          <section key={`${stop.title}:${paths[0]}`} className="flex min-w-0 flex-col gap-2">
-            <h3 className="text-sm font-semibold">
-              {index + 1}. {stop.title}
-            </h3>
-            {stop.flow?.length ? (
+          <section key={`${stop?.title}:${paths[0]}`} className="flex min-w-0 flex-col gap-2">
+            {stop ? (
+              <h3 className="text-sm font-semibold">
+                {index + 1}. {stop.title}
+              </h3>
+            ) : null}
+            {stop?.flow?.length ? (
               <>
                 <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                   <T>Agent</T>
@@ -128,24 +134,25 @@ export function GuideProjections({
           </section>
         );
       })}
-      {projections.status === "unavailable" ? (
+      {projections?.status === "unavailable" ? (
         <p className="text-sm text-muted-foreground">
-          <T>Install the Projections CLI on the T3 Code server, then rewrite the guide.</T>
+          <T>Install the Projections CLI on the T3 Code server, then retry.</T>
         </p>
       ) : null}
-      {projections.status === "failed" ? (
+      {projections?.status === "failed" ? (
         <p className="text-sm text-muted-foreground">
-          <T>Some diagrams could not be generated. Check the server logs and rewrite the guide.</T>
+          <T>Some diagrams could not be generated. Check the server logs and retry.</T>
         </p>
       ) : null}
-      {projections.status === "complete" &&
+      {projections?.status === "complete" &&
       projections.images.length === 0 &&
+      exportsByPath.size === 0 &&
       !stops.some((stop) => stopFilePaths(stop).length) ? (
         <p className="text-sm text-muted-foreground">
           <T>No supported projections changed in this pull request.</T>
         </p>
       ) : null}
-      {projections.images.map((image) => (
+      {projections?.images.map((image) => (
         <ProjectionImage key={image.title + image.paths[0]} image={image} onOpenFile={onOpenFile} />
       ))}
     </>

@@ -4544,6 +4544,8 @@ const layerWsRpc = (
             ),
           [WS_METHODS.pullRequestsReviewGuide]: (input) =>
             withPullRequestViewer(input, reviewGuides.get(input)),
+          [WS_METHODS.pullRequestsProjections]: (input) =>
+            withPullRequestViewer(input, reviewGuides.projections(input)),
           [WS_METHODS.pullRequestsGenerateReviewGuide]: (input) =>
             withPullRequestViewer(input, reviewGuides.generate(input)),
           [WS_METHODS.pullRequestsThreadComments]: (input) =>

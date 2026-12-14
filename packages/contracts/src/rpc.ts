@@ -253,7 +253,7 @@ import {
   GuestShareCreateInput,
   GuestShareCreateResult,
 } from "./guestShare.ts";
-import { PullRequestReviewGuideResult } from "./pullRequestReviewGuide.ts";
+import { PullRequestReviewGuideResult, ReviewGuideProjections } from "./pullRequestReviewGuide.ts";
 import {
   PullRequestActionInput,
   PullRequestActivity,
@@ -280,6 +280,7 @@ import {
   PullRequestFilterOptionsInput,
   PullRequestOperationError,
   PullRequestReactionInput,
+  PullRequestProjectionsInput,
   PullRequestRef,
   PullRequestRoutingResult,
   PullRequestRoutingIdentityInput,
@@ -755,6 +756,7 @@ export const WS_METHODS = {
   pullRequestsActivity: "pullRequests.activity",
   pullRequestsArtifacts: "pullRequests.artifacts",
   pullRequestsReviewGuide: "pullRequests.reviewGuide",
+  pullRequestsProjections: "pullRequests.projections",
   pullRequestsGenerateReviewGuide: "pullRequests.generateReviewGuide",
   pullRequestsThreadComments: "pullRequests.threadComments",
   pullRequestsDiffFileContents: "pullRequests.diffFileContents",
@@ -1488,6 +1490,12 @@ const WsPullRequestsActivityRpc = Rpc.make(WS_METHODS.pullRequestsActivity, {
 const WsPullRequestsArtifactsRpc = Rpc.make(WS_METHODS.pullRequestsArtifacts, {
   payload: PullRequestArtifactsInput,
   success: PullRequestArtifacts,
+  error: PullRequestRpcError,
+});
+
+const WsPullRequestsProjectionsRpc = Rpc.make(WS_METHODS.pullRequestsProjections, {
+  payload: PullRequestProjectionsInput,
+  success: ReviewGuideProjections,
   error: PullRequestRpcError,
 });
 
@@ -2937,6 +2945,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsPullRequestsActivityRpc,
   WsPullRequestsArtifactsRpc,
   WsPullRequestsReviewGuideRpc,
+  WsPullRequestsProjectionsRpc,
   WsPullRequestsGenerateReviewGuideRpc,
   WsPullRequestsThreadCommentsRpc,
   WsPullRequestsDiffFileContentsRpc,
