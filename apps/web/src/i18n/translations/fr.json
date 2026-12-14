@@ -14723,6 +14723,7 @@
     ")"
   ],
   "d3e7281c3d7f33f1": "Fusion automatique",
+  "fbd56c3a14be40ea": "Projections",
   "d37a348d26551bcc": [
     "Réduire le panneau de la ",
     [
@@ -14885,18 +14886,14 @@
   "ab8222ce9132da09": "Description",
   "6c14b6f2efbf820c": "Vérifiez le modèle du guide de revue dans Paramètres → Gestion de versions et tickets.",
   "0ca61af04ea4ec60": "Lecture de la modification...",
-  "8ef41b4800721c82": "Rédaction d’un guide de revue",
-  "0c73e4c861a65a24": "Pas encore de guide de revue",
-  "da5fce0e699f036b": "Impossible de rédiger un guide de revue",
-  "62130ebf52fc7259": "Un agent lit la modification. Une modification importante prend quelques minutes. Vous pouvez partir ; vous serez prévenu quand ce sera prêt.",
-  "d2b16acc2521e9f2": "Un guide est une visite de la modification : des étapes dans le code dans l’ordre de lecture, avec les décisions que seul un mainteneur peut prendre.",
   "67a00ee3872d64a9": "Réécriture de ce guide. Vous serez prévenu quand le nouveau sera prêt.",
   "2039a182936c952f": "Rédigé avant le dernier push.",
   "89fe22755a8eca0f": "Impossible de réécrire ce guide. Vérifiez le modèle du guide de revue dans Paramètres → Gestion de versions.",
   "d951ede18d88ab8c": "Réécrire",
   "2fa91fb3ada44fbd": "Guide",
   "21f01eabc7b5096e": "Visite de revue",
-  "fbd56c3a14be40ea": "Projections",
+  "cb862b794a5da3d5": "Interactif",
+  "81bda2d80498fbf0": "La pull request ne contient aucun commit de tête à comparer.",
   "7adad5c4beaec7e8": ["Impossible d’ajouter ", ["names"]],
   "105c3b2b04dec440": ["Impossible de retirer ", ["names"]],
   "afc6809ede6abcbb": "L’hôte a refusé. Vérifiez que vous avez l’accès de tri sur ce dépôt.",
@@ -23550,8 +23547,8 @@
   "00e01016036ec853": "Notes sur cette étape",
   "51be5c8876b9b110": "Le diagramme de l'API TypeScript est indisponible. Le guide compare les noms exportés sans résoudre les types.",
   "066217798e6896ad": "Agent",
-  "6cd541ede6a4f5ba": "Installez la CLI Projections sur le serveur T3 Code, puis régénérez le guide.",
-  "8b9eb24ae09f45b8": "Certains diagrammes n'ont pas pu être générés. Consultez les journaux du serveur et régénérez le guide.",
+  "980102e451d7e26c": "Installez la CLI Projections sur le serveur T3 Code, puis réessayez.",
+  "1197678b80fc401e": "Certains diagrammes n'ont pas pu être générés. Consultez les journaux du serveur et réessayez.",
   "ae5a0cd3c4568202": "Cette pull request ne modifie aucune des projections prises en charge.",
   "16d94435a8c5fa70": [
     [

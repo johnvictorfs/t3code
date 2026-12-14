@@ -14653,6 +14653,7 @@
     ")"
   ],
   "d3e7281c3d7f33f1": "Fusión automática",
+  "fbd56c3a14be40ea": "Projections",
   "d37a348d26551bcc": [
     "Contraer el panel de la ",
     [
@@ -14815,18 +14816,14 @@
   "ab8222ce9132da09": "Descripción",
   "6c14b6f2efbf820c": "Revisa el modelo de la guía de revisión en Ajustes → Control de versiones e issues.",
   "0ca61af04ea4ec60": "Leyendo el cambio...",
-  "8ef41b4800721c82": "Escribiendo una guía de revisión",
-  "0c73e4c861a65a24": "Aún no hay guía de revisión",
-  "da5fce0e699f036b": "No se pudo escribir una guía de revisión",
-  "62130ebf52fc7259": "Un agente está leyendo el cambio. Uno grande tarda unos minutos. Puedes irte; te avisaremos cuando esté lista.",
-  "d2b16acc2521e9f2": "Una guía es un recorrido por el cambio: paradas en el código en orden de lectura, con las decisiones que solo puede tomar un mantenedor.",
   "67a00ee3872d64a9": "Reescribiendo esta guía. Te avisaremos cuando la nueva esté lista.",
   "2039a182936c952f": "Escrita antes del último push.",
   "89fe22755a8eca0f": "No se pudo reescribir esta guía. Revisa el modelo de la guía de revisión en Ajustes → Control de versiones.",
   "d951ede18d88ab8c": "Reescribir",
   "2fa91fb3ada44fbd": "Guía",
   "21f01eabc7b5096e": "Recorrido de revisión",
-  "fbd56c3a14be40ea": "Projections",
+  "cb862b794a5da3d5": "Interactivo",
+  "81bda2d80498fbf0": "La solicitud de extracción no tiene un commit de origen para comparar.",
   "7adad5c4beaec7e8": ["No se pudo añadir ", ["names"]],
   "105c3b2b04dec440": ["No se pudo quitar ", ["names"]],
   "afc6809ede6abcbb": "El host lo rechazó. Comprueba que tienes acceso de triaje en este repositorio.",
@@ -23443,8 +23440,8 @@
   "00e01016036ec853": "Notas de esta parada",
   "51be5c8876b9b110": "El diagrama de la API de TypeScript no está disponible. La guía compara los nombres exportados sin resolver los tipos.",
   "066217798e6896ad": "Agente",
-  "6cd541ede6a4f5ba": "Instala la CLI de Projections en el servidor de T3 Code y vuelve a generar la guía.",
-  "8b9eb24ae09f45b8": "No se pudieron generar algunos diagramas. Revisa los registros del servidor y vuelve a generar la guía.",
+  "980102e451d7e26c": "Instala la CLI de Projections en el servidor de T3 Code y vuelve a intentarlo.",
+  "1197678b80fc401e": "No se pudieron generar algunos diagramas. Revisa los registros del servidor y vuelve a intentarlo.",
   "ae5a0cd3c4568202": "Esta solicitud de extracción no cambia ninguna de las proyecciones compatibles.",
   "16d94435a8c5fa70": [
     [

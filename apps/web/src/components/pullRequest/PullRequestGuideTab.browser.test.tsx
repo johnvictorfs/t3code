@@ -105,13 +105,13 @@ function ChatBeside({
 }
 
 it("steps with J and K beside a chat, also after a stop button or while the chat is maximized away", async () => {
-  vi.mocked(useReviewGuideWriter).mockReturnValue({
+  const writer = {
     query: { isPending: false, error: null } as never,
     data: { guide: threeStopGuide, run: null, currentHeadSha: "head" },
     running: false,
     canWrite: false,
     write: async () => {},
-  });
+  } satisfies ReturnType<typeof useReviewGuideWriter>;
   const composerKeys: string[] = [];
   const open = vi.fn();
 
@@ -119,6 +119,19 @@ it("steps with J and K beside a chat, also after a stop button or while the chat
     <>
       <ChatBeside composerKeys={composerKeys} maximizedAway={maximizedAway} />
       <PullRequestGuideTab
+        guidesEnabled
+        headSha="head"
+        baseBranch="main"
+        projectionQuery={{
+          data: {
+            ...threeStopGuide.projections!,
+            files: ["index.ts", "schema.prisma"],
+            viewers: [{ id: "schema", title: "Prisma schema" }],
+          },
+          error: null,
+          isPending: false,
+          refresh: () => {},
+        }}
         environmentId={EnvironmentId.make("environment")}
         reference={reference}
         title="Test pull request"
@@ -134,7 +147,22 @@ it("steps with J and K beside a chat, also after a stop button or while the chat
       />
     </>
   );
+  const write = vi.fn(async () => {});
+  vi.mocked(useReviewGuideWriter).mockReturnValue({
+    ...writer,
+    data: { guide: null, run: null, currentHeadSha: "head" },
+    canWrite: true,
+    write,
+  });
   await using screen = await render(tree(true));
+  await expect.element(screen.getByText("Interactive")).toBeVisible();
+  await expect.element(screen.getByText("+ calculateTotal")).toBeVisible();
+  await expect.element(screen.getByRole("img", { name: "Prisma schema" })).toBeVisible();
+  expect(write).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByText("Write guide"));
+  expect(write).toHaveBeenCalledOnce();
+  vi.mocked(useReviewGuideWriter).mockReturnValue(writer);
+  await screen.rerender(tree(true));
 
   await expect.element(screen.getByRole("img", { name: "Prisma schema" })).toBeVisible();
   const diagramText = () =>

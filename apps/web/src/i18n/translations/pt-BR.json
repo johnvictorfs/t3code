@@ -14678,6 +14678,7 @@
     ")"
   ],
   "d3e7281c3d7f33f1": "Merge automático",
+  "fbd56c3a14be40ea": "Projections",
   "d37a348d26551bcc": [
     "Recolher o painel ",
     [
@@ -14849,18 +14850,14 @@
   "ab8222ce9132da09": "Descrição",
   "6c14b6f2efbf820c": "Verifique o modelo do guia de revisão em Configurações → Controle de versão e issues.",
   "0ca61af04ea4ec60": "Lendo a alteração...",
-  "8ef41b4800721c82": "Escrevendo um guia de revisão",
-  "0c73e4c861a65a24": "Nenhum guia de revisão ainda",
-  "da5fce0e699f036b": "Não foi possível escrever um guia de revisão",
-  "62130ebf52fc7259": "Um agente está lendo a alteração. Uma grande leva alguns minutos. Você pode sair; você será avisado quando estiver pronto.",
-  "d2b16acc2521e9f2": "Um guia é um passeio pela alteração: paradas pelo código na ordem de leitura, com as decisões que só um mantenedor pode tomar.",
   "67a00ee3872d64a9": "Reescrevendo este guia. Você será avisado quando o novo estiver pronto.",
   "2039a182936c952f": "Escrito antes do push mais recente.",
   "89fe22755a8eca0f": "Não foi possível reescrever este guia. Verifique o modelo do guia de revisão em Configurações → Controle de versão.",
   "d951ede18d88ab8c": "Reescrever",
   "2fa91fb3ada44fbd": "Guia",
   "21f01eabc7b5096e": "Tour de revisão",
-  "fbd56c3a14be40ea": "Projections",
+  "cb862b794a5da3d5": "Interativo",
+  "81bda2d80498fbf0": "O pull request não tem um commit de origem para comparar.",
   "7adad5c4beaec7e8": ["Não foi possível aplicar ", ["names"]],
   "105c3b2b04dec440": ["Não foi possível remover ", ["names"]],
   "afc6809ede6abcbb": "O host recusou. Verifique se você tem acesso de triagem neste repositório.",
@@ -23451,8 +23448,8 @@
   "00e01016036ec853": "Notas desta parada",
   "51be5c8876b9b110": "O diagrama da API do TypeScript não está disponível. O guia compara os nomes exportados sem resolver os tipos.",
   "066217798e6896ad": "Agente",
-  "6cd541ede6a4f5ba": "Instale a CLI do Projections no servidor do T3 Code e gere o guia novamente.",
-  "8b9eb24ae09f45b8": "Não foi possível gerar alguns diagramas. Confira os logs do servidor e gere o guia novamente.",
+  "980102e451d7e26c": "Instale a CLI do Projections no servidor do T3 Code e tente novamente.",
+  "1197678b80fc401e": "Não foi possível gerar alguns diagramas. Confira os logs do servidor e tente novamente.",
   "ae5a0cd3c4568202": "Este pull request não altera nenhuma das projeções aceitas.",
   "16d94435a8c5fa70": [
     [

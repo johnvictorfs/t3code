@@ -14740,6 +14740,7 @@
     ")"
   ],
   "d3e7281c3d7f33f1": "Auto-Merge",
+  "fbd56c3a14be40ea": "Projections",
   "d37a348d26551bcc": [
     [
       "term",
@@ -14892,18 +14893,14 @@
   "ab8222ce9132da09": "Beschreibung",
   "6c14b6f2efbf820c": "Prüfe das Modell für den Review-Leitfaden unter Einstellungen → Versionskontrolle & Issues.",
   "0ca61af04ea4ec60": "Die Änderung wird gelesen...",
-  "8ef41b4800721c82": "Review-Leitfaden wird geschrieben",
-  "0c73e4c861a65a24": "Noch kein Review-Leitfaden",
-  "da5fce0e699f036b": "Review-Leitfaden konnte nicht geschrieben werden",
-  "62130ebf52fc7259": "Ein Agent liest die Änderung. Eine große dauert ein paar Minuten. Du kannst gehen; du wirst benachrichtigt, wenn er fertig ist.",
-  "d2b16acc2521e9f2": "Ein Leitfaden ist ein Rundgang durch die Änderung: Stationen im Code in Lesereihenfolge, mit den Entscheidungen, die nur ein Maintainer treffen kann.",
   "67a00ee3872d64a9": "Dieser Leitfaden wird neu geschrieben. Du wirst benachrichtigt, wenn der neue fertig ist.",
   "2039a182936c952f": "Vor dem letzten Push geschrieben.",
   "89fe22755a8eca0f": "Dieser Leitfaden konnte nicht neu geschrieben werden. Prüfe das Modell für Review-Leitfäden unter Einstellungen → Versionskontrolle.",
   "d951ede18d88ab8c": "Neu schreiben",
   "2fa91fb3ada44fbd": "Leitfaden",
   "21f01eabc7b5096e": "Review-Tour",
-  "fbd56c3a14be40ea": "Projections",
+  "cb862b794a5da3d5": "Interaktiv",
+  "81bda2d80498fbf0": "Für diesen Pull Request fehlt der Head-Commit für den Vergleich.",
   "7adad5c4beaec7e8": [["names"], " konnte nicht hinzugefügt werden"],
   "105c3b2b04dec440": [["names"], " konnte nicht entfernt werden"],
   "afc6809ede6abcbb": "Der Host hat es abgelehnt. Prüfe, ob du Triage-Zugriff auf dieses Repository hast.",
@@ -23513,8 +23510,8 @@
   "00e01016036ec853": "Notizen zu diesem Halt",
   "51be5c8876b9b110": "Das TypeScript-API-Diagramm ist nicht verfügbar. Der Leitfaden vergleicht die Exportnamen, ohne Typen aufzulösen.",
   "066217798e6896ad": "Agent",
-  "6cd541ede6a4f5ba": "Installiere die Projections-CLI auf dem T3 Code-Server und erstelle den Leitfaden erneut.",
-  "8b9eb24ae09f45b8": "Einige Diagramme konnten nicht erstellt werden. Prüfe die Serverprotokolle und erstelle den Leitfaden erneut.",
+  "980102e451d7e26c": "Installiere die Projections-CLI auf dem T3 Code-Server und versuche es erneut.",
+  "1197678b80fc401e": "Einige Diagramme konnten nicht erstellt werden. Prüfe die Serverprotokolle und versuche es erneut.",
   "ae5a0cd3c4568202": "Dieser Pull Request ändert keine der unterstützten Projektionen.",
   "16d94435a8c5fa70": [
     [

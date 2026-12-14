@@ -498,15 +498,13 @@ export function PullRequestDetailPanel({
   );
   const requestedTab = tabOnPage ? (pageTab ?? initialTab) : selectedTab;
   const tabScopeKey = `${environmentId}:${pullRequestKey}`;
-  const effectiveTabBeforeDetail: PullRequestDetailTab =
-    requestedTab === "guide" && !reviewGuidesEnabled ? "summary" : requestedTab;
   const [tabMountState, setTabMountState] = useState(() => ({
     key: tabScopeKey,
-    tabs: new Set<PullRequestDetailTab>([effectiveTabBeforeDetail]),
+    tabs: new Set<PullRequestDetailTab>([requestedTab]),
   }));
   const [activityIntentKey, setActivityIntentKey] = useState<string | null>(null);
   const loadActivity = shouldLoadPullRequestActivity({
-    activeTab: effectiveTabBeforeDetail,
+    activeTab: requestedTab,
     mountedTabs: tabMountState.key === tabScopeKey ? tabMountState.tabs : null,
     activityIntent: activityIntentKey === pullRequestKey,
     backgroundThread,
@@ -523,8 +521,15 @@ export function PullRequestDetailPanel({
     observedAt,
   } = usePullRequestDetail(environmentId, reference, matchingListEntry, { loadActivity });
   const codeTabAvailable = detail === null || detail.capabilities.diff;
-  const isTabAvailable = (value: PullRequestDetailTab) =>
-    (value !== "code" || codeTabAvailable) && (value !== "guide" || reviewGuidesEnabled);
+  const isTabAvailable = (value: PullRequestDetailTab) => value !== "code" || codeTabAvailable;
+  const projectionQuery = useEnvironmentQuery(
+    detail?.headSha && !backgroundThread
+      ? pullRequestEnvironment.projections({
+          environmentId,
+          input: { ...reference, headSha: detail.headSha, baseBranch: detail.baseBranch },
+        })
+      : null,
+  );
   // An unavailable tab falls back without overwriting the saved selection.
   const tab = isTabAvailable(requestedTab) ? requestedTab : "summary";
   const selectTab = (next: PullRequestDetailTab) => {
@@ -1599,7 +1604,9 @@ export function PullRequestDetailPanel({
     detail?.state === "open" ? (detail.workflowApprovalsRequired ?? 0) : 0;
   const freshness = detail === null ? null : resolveBaseFreshness(detail);
   const visibleTabs = resolveFilterOptions(
-    TABS.filter((item) => isTabAvailable(item.value)),
+    TABS.filter((item) => isTabAvailable(item.value)).map((item) =>
+      item.value === "guide" && !reviewGuidesEnabled ? { ...item, label: gt`Projections` } : item,
+    ),
     resolve,
   );
   const can = (action: PullRequestAction) =>
@@ -2424,6 +2431,11 @@ export function PullRequestDetailPanel({
                 data-guide-shown={tab === "guide" ? guideKey : undefined}
               >
                 <PullRequestGuideTab
+                  key={guideKey}
+                  guidesEnabled={reviewGuidesEnabled}
+                  projectionQuery={projectionQuery}
+                  headSha={detail.headSha ?? null}
+                  baseBranch={detail.baseBranch}
                   environmentId={environmentId}
                   reference={reference}
                   active={tab === "guide"}

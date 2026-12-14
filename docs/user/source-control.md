@@ -51,13 +51,16 @@ A turn's diff shows only that turn's own edits, commits, and conflict fixes—ex
 
 ### Review guides (beta)
 
-Turn on **Settings → Source control & issues → Review guides** to add a **Guide** tab to pull requests. Click **Write guide** to have Claude or Codex read the PR in a temporary read-only checkout and produce an ordered tour of the change (highlighting **Look closely** spots and grouping mechanical changes at the end).
+On web and desktop, opening a pull request starts a comparison in a temporary checkout. Open **Projections** to see changed files, export changes and diagrams. This comparison does not call an AI provider.
+
+Turn on **Settings → Source control & issues → Review guides** to see **Guide** in place of **Projections**. Click **Write guide** to have Claude or Codex read the PR and produce an ordered tour of the change. The comparison stays available while the agent writes the guide.
 
 - Customize emphasis/ordering via **Review guide instructions** in **Settings → Source control & issues** (project-overridable).
 - On web, select lines in any stop to add review comments or ask an agent about that stop.
-- On web and desktop, open **Guide → Projections** to see the guide agent's flow diagrams and the changed files grouped by stop. The server compares JavaScript and TypeScript export names directly from both revisions. This comparison does not resolve types or follow re-exports.
-- For additional structural diagrams, install the [GitHub Next Projections CLI](https://github.com/githubnext/projections/blob/main/docs/agents/install.md) and Chrome, Chromium, or Edge on the T3 Code server. The guide tries matching file projections, workspace dependencies and the TypeScript public API. It does not install PR dependencies or run extractors that require repository trust. If the compiler cannot resolve the project, the source export comparison still works.
-- Select a diagram to zoom and drag it in the image viewer. Press Escape to return to the guide. Select a file path to open it in Code. New guides show up to 100 changes as selectable text above each diagram. Choose **Rewrite guide** to add the text to an older guide.
+- After the guide is ready, open **Guide → Projections** to see the agent's flow diagrams and changed files grouped by stop. The server compares JavaScript and TypeScript export names directly from both revisions. This comparison does not resolve types or follow re-exports.
+- For interactive diagrams, install the [GitHub Next Projections CLI](https://github.com/githubnext/projections/blob/main/docs/agents/install.md) on the T3 Code server. Open **Interactive** next to **Projections** and select a comparison. The viewer uses your T3 theme and loads one offline HTML page at a time. It does not need an AI guide.
+- For static images, install Chrome, Chromium, or Edge on the server. T3 checks matching file projections, workspace dependencies and the TypeScript public API. It does not install PR dependencies or run extractors that require repository trust. If the compiler cannot resolve the project, the source export comparison still works.
+- Select a diagram to zoom and drag it in the image viewer. Press Escape to return to the guide. Select a file path to open it in Code. Each diagram shows up to 100 changes as selectable text.
 - Agents can also generate guides for multiple PRs when asked. Choose **Rewrite guide** from the PR's **⋯** menu after new pushes.
 
 ### Pull request sharing across environments

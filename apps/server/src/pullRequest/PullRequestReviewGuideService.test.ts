@@ -456,6 +456,12 @@ it.layer(layerBase, { excludeTestServices: true })("PullRequestReviewGuideServic
             }
             assert.deepStrictEqual(args.slice(0, 3), ["compare", "base..head", "-p"]);
             assert.include(["schema", "a", "b", "c"], args[3]);
+            if (args.includes("--html")) {
+              assert.notInclude(args, "--png");
+              return fs
+                .writeFileString(args[args.indexOf("--html") + 1]!, "<html>Comparison</html>")
+                .pipe(Effect.orDie, Effect.as(response({})));
+            }
             const file = args[args.indexOf("--png") + 1]!;
             return fs.writeFile(file, Buffer.from(png, "base64")).pipe(
               Effect.orDie,
@@ -480,8 +486,18 @@ it.layer(layerBase, { excludeTestServices: true })("PullRequestReviewGuideServic
         }),
       );
       const files = ["schema.prisma", "a.prisma", "b.prisma", "c.prisma"];
+      assert.deepStrictEqual(yield* compare("checkout", "base", "head", files, "schema"), {
+        status: "complete",
+        images: [],
+        html: "<html>Comparison</html>",
+      });
+      assert.strictEqual(
+        (yield* compare("checkout", "base", "head", files, "unsafe")).status,
+        "failed",
+      );
       assert.deepStrictEqual(yield* compare("checkout", "base", "head", files), {
         status: "complete",
+        viewers: candidates.slice(2).map(({ id, title }) => ({ id, title })),
         images: files.map((path) => ({
           title: path === "schema.prisma" ? "Database" : path.replace(".prisma", ""),
           paths: [path],
@@ -572,13 +588,25 @@ it.layer(layerBase, { excludeTestServices: true })("PullRequestReviewGuideServic
           context,
           PullRequestReviewGuideService.PullRequestReviewGuideService,
         );
+        const projections = yield* service.projections({
+          ...reference,
+          headSha: repositories.headSha,
+          baseBranch: "stack-base",
+        });
+        assert.deepStrictEqual(projections, {
+          status: "unavailable",
+          images: [],
+          files: ["feature.txt"],
+        });
+        assert.isFalse(yield* Deferred.isDone(changed));
+        assert.isFalse(yield* Deferred.isDone(stored));
         yield* service.generate(reference);
         assert.strictEqual(yield* Deferred.await(changed), "feature.txt");
         yield* Deferred.await(stored);
         const result = yield* service.get(reference);
         assert.strictEqual(result.guide?.headSha, repositories.headSha);
         assert.deepStrictEqual(result.guide?.stops[0]?.files, [{ path: "feature.txt" }]);
-        assert.deepStrictEqual(result.guide?.projections, { status: "unavailable", images: [] });
+        assert.isUndefined(result.guide?.projections);
       }),
   );
 

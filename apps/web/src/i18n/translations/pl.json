@@ -15828,6 +15828,7 @@
     ")"
   ],
   "d3e7281c3d7f33f1": "Automatyczne scalanie",
+  "fbd56c3a14be40ea": "Projections",
   "d37a348d26551bcc": [
     "Zwiń panel ",
     [
@@ -15998,18 +15999,14 @@
   "ab8222ce9132da09": "Opis",
   "6c14b6f2efbf820c": "Sprawdź model przewodnika po przeglądzie w Ustawienia → Kontrola wersji i zgłoszenia.",
   "0ca61af04ea4ec60": "Czytanie zmiany...",
-  "8ef41b4800721c82": "Pisanie przewodnika po przeglądzie",
-  "0c73e4c861a65a24": "Brak przewodnika po przeglądzie",
-  "da5fce0e699f036b": "Nie udało się napisać przewodnika po przeglądzie",
-  "62130ebf52fc7259": "Agent czyta zmianę. Duża zajmuje kilka minut. Możesz wyjść; powiadomimy Cię, gdy będzie gotowa.",
-  "d2b16acc2521e9f2": "Przewodnik to oprowadzanie po zmianie: przystanki w kodzie w kolejności czytania, z decyzjami, które może podjąć tylko opiekun.",
   "67a00ee3872d64a9": "Przepisywanie tego przewodnika. Powiadomimy Cię, gdy nowy będzie gotowy.",
   "2039a182936c952f": "Napisany przed ostatnim pushem.",
   "89fe22755a8eca0f": "Nie udało się przepisać tego przewodnika. Sprawdź model przewodnika po przeglądzie w Ustawienia → Kontrola wersji.",
   "d951ede18d88ab8c": "Przepisz",
   "2fa91fb3ada44fbd": "Przewodnik",
   "21f01eabc7b5096e": "Przegląd z przewodnikiem",
-  "fbd56c3a14be40ea": "Projections",
+  "cb862b794a5da3d5": "Interaktywny",
+  "81bda2d80498fbf0": "Brak końcowego commitu do porównania w tym pull requeście.",
   "7adad5c4beaec7e8": ["Nie udało się nałożyć ", ["names"]],
   "105c3b2b04dec440": ["Nie udało się zdjąć ", ["names"]],
   "afc6809ede6abcbb": "Host go odrzucił. Sprawdź, czy masz dostęp do triage w tym repozytorium.",
@@ -25083,8 +25080,8 @@
   "00e01016036ec853": "Notatki do tego przystanku",
   "51be5c8876b9b110": "Diagram API TypeScript jest niedostępny. Przewodnik porównuje eksportowane nazwy bez rozpoznawania typów.",
   "066217798e6896ad": "Agent",
-  "6cd541ede6a4f5ba": "Zainstaluj Projections CLI na serwerze T3 Code, a następnie wygeneruj przewodnik ponownie.",
-  "8b9eb24ae09f45b8": "Nie udało się wygenerować części diagramów. Sprawdź dzienniki serwera i wygeneruj przewodnik ponownie.",
+  "980102e451d7e26c": "Zainstaluj narzędzie Projections CLI na serwerze T3 Code i spróbuj ponownie.",
+  "1197678b80fc401e": "Nie udało się wygenerować części diagramów. Sprawdź logi serwera i spróbuj ponownie.",
   "ae5a0cd3c4568202": "Ten pull request nie zmienia żadnej obsługiwanej projekcji.",
   "16d94435a8c5fa70": [
     [

@@ -55,6 +55,11 @@ export const PullRequestReviewGuideStop = Schema.Struct({
 export type PullRequestReviewGuideStop = typeof PullRequestReviewGuideStop.Type;
 
 export const ReviewGuideProjections = Schema.Struct({
+  viewers: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ id: TrimmedNonEmptyString, title: TrimmedNonEmptyString })),
+  ),
+  html: Schema.optionalKey(Schema.NonEmptyString),
+  files: Schema.optionalKey(Schema.Array(GuidePath)),
   status: Schema.Literals(["complete", "unavailable", "failed"]),
   typescriptApiUnavailable: Schema.optionalKey(Schema.Boolean),
   exports: Schema.optionalKey(

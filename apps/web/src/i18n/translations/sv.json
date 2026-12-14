@@ -14581,6 +14581,7 @@
     ")"
   ],
   "d3e7281c3d7f33f1": "Automatisk merge",
+  "fbd56c3a14be40ea": "Projections",
   "d37a348d26551bcc": [
     "Fäll ihop panelen för ",
     [
@@ -14744,18 +14745,14 @@
   "ab8222ce9132da09": "Beskrivning",
   "6c14b6f2efbf820c": "Kontrollera modellen för granskningsguider i Inställningar → Versionshantering och ärenden.",
   "0ca61af04ea4ec60": "Läser ändringen...",
-  "8ef41b4800721c82": "Skriver en granskningsguide",
-  "0c73e4c861a65a24": "Ingen granskningsguide än",
-  "da5fce0e699f036b": "Kunde inte skriva en granskningsguide",
-  "62130ebf52fc7259": "En agent läser ändringen. En stor ändring tar några minuter. Du kan lämna sidan; du får veta när den är klar.",
-  "d2b16acc2521e9f2": "En guide är en rundtur genom ändringen: stopp i koden i läsordning, med de beslut som bara en underhållare kan fatta.",
   "67a00ee3872d64a9": "Skriver om guiden. Du får veta när den nya är klar.",
   "2039a182936c952f": "Skriven före den senaste pushen.",
   "89fe22755a8eca0f": "Kunde inte skriva om guiden. Kontrollera modellen för granskningsguider i Inställningar → Versionshantering.",
   "d951ede18d88ab8c": "Skriv om",
   "2fa91fb3ada44fbd": "Guide",
   "21f01eabc7b5096e": "Granskningsrundtur",
-  "fbd56c3a14be40ea": "Projections",
+  "cb862b794a5da3d5": "Interaktiv",
+  "81bda2d80498fbf0": "Pull-förfrågan saknar en senaste commit att jämföra.",
   "7adad5c4beaec7e8": ["Kunde inte lägga till ", ["names"]],
   "105c3b2b04dec440": ["Kunde inte ta bort ", ["names"]],
   "afc6809ede6abcbb": "Värden nekade. Kontrollera att du har triage-åtkomst till det här repot.",
@@ -23284,8 +23281,8 @@
   "00e01016036ec853": "Anteckningar för det här stoppet",
   "51be5c8876b9b110": "API-diagrammet för TypeScript är inte tillgängligt. Guiden jämför exporterade namn utan att härleda typer.",
   "066217798e6896ad": "Agent",
-  "6cd541ede6a4f5ba": "Installera Projections CLI på T3 Code-servern och skapa guiden på nytt.",
-  "8b9eb24ae09f45b8": "Vissa diagram kunde inte skapas. Kontrollera serverloggarna och skapa guiden på nytt.",
+  "980102e451d7e26c": "Installera Projections CLI på T3 Code-servern och försök igen.",
+  "1197678b80fc401e": "Vissa diagram kunde inte skapas. Kontrollera serverloggarna och försök igen.",
   "ae5a0cd3c4568202": "Den här pull-förfrågan ändrar inga projektioner som stöds.",
   "16d94435a8c5fa70": [
     [

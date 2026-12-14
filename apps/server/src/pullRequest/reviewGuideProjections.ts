@@ -132,8 +132,10 @@ export const makeGuideProjections = Effect.fn("ReviewGuideProjections.make")(fun
     base: string,
     head: string,
     files: readonly string[],
+    viewerId?: string,
   ) {
     const images: Array<ReviewGuideProjections["images"][number]> = [];
+    const viewers: Array<{ id: string; title: string }> = [];
     let typescriptApiUnavailable = false;
     const run = (args: string[]) =>
       vcs.run({
@@ -145,14 +147,10 @@ export const makeGuideProjections = Effect.fn("ReviewGuideProjections.make")(fun
         timeoutMs: 45_000,
       });
 
-    const collect = Effect.gen(function* () {
+    const discover = Effect.gen(function* () {
       const discovery = yield* run(["explore", "--list", "--json"]);
       const { candidates } = yield* decodeList(discovery.stdout);
-      const directory = yield* fs.makeTempDirectoryScoped();
-      let failed = false;
-      // Limit the total payload, not the number of candidates. Empty matches cost no space.
-      let remaining = 1536 * 1024;
-      const matches = candidates
+      return candidates
         .map((candidate) => ({ candidate, paths: matchingPaths(candidate, files) }))
         .filter(({ paths }) => paths.length > 0)
         .sort(
@@ -160,19 +158,53 @@ export const makeGuideProjections = Effect.fn("ReviewGuideProjections.make")(fun
             Number(a.candidate.extractor === "typescript-public-api") -
             Number(b.candidate.extractor === "typescript-public-api"),
         );
+    });
+    const compare = (id: string, options: string[]) =>
+      run([
+        "compare",
+        `${base}..${head}`,
+        "-p",
+        id,
+        "--definition-revision",
+        "working-tree",
+        "--json",
+        ...options,
+      ]);
+
+    // Each offline page bundles the renderer. Only send the page the user has opened.
+    if (viewerId !== undefined) {
+      const page = yield* Effect.gen(function* () {
+        const match = (yield* discover).find(({ candidate }) => candidate.id === viewerId);
+        if (!match) {
+          return yield* Effect.fail({ _tag: "NoMatchingProjection" } as const);
+        }
+        const directory = yield* fs.makeTempDirectoryScoped();
+        const path = `${directory}/viewer.html`;
+        yield* compare(match.candidate.id, ["--html", path]);
+        if ((yield* fs.stat(path)).size > 12 * 1024 * 1024) {
+          return yield* Effect.fail({ _tag: "ProjectionHtmlTooLarge" } as const);
+        }
+        return yield* fs.readFileString(path);
+      }).pipe(Effect.scoped, Effect.timeout("60 seconds"), Effect.result);
+      if (Result.isFailure(page)) {
+        yield* Effect.logWarning("Could not export projection HTML", page.failure._tag);
+        return { status: "failed", images } satisfies ReviewGuideProjections;
+      }
+      return { status: "complete", images, html: page.success } satisfies ReviewGuideProjections;
+    }
+
+    const collect = Effect.gen(function* () {
+      const matches = yield* discover;
+      const directory = yield* fs.makeTempDirectoryScoped();
+      let failed = false;
+      // Limit the total payload, not the number of candidates. Empty matches cost no space.
+      let remaining = 1536 * 1024;
       for (const { candidate, paths } of matches) {
         const path = `${directory}/${candidate.id}.png`;
         const result = yield* Effect.result(
           Effect.gen(function* () {
             // The detached checkout contains PR code. Never grant repository trust.
-            const output = yield* run([
-              "compare",
-              `${base}..${head}`,
-              "-p",
-              candidate.id,
-              "--definition-revision",
-              "working-tree",
-              "--json",
+            const output = yield* compare(candidate.id, [
               "--theme",
               "dark",
               "--focus",
@@ -189,6 +221,7 @@ export const makeGuideProjections = Effect.fn("ReviewGuideProjections.make")(fun
             if (document.comparison.changes.length === 0) {
               return;
             }
+            viewers.push({ id: candidate.id, title: candidate.title });
             const stat = yield* fs.stat(path);
             if (stat.size > remaining) {
               yield* Effect.logWarning(
@@ -220,6 +253,10 @@ export const makeGuideProjections = Effect.fn("ReviewGuideProjections.make")(fun
             typescriptApiUnavailable = true;
           } else {
             failed = true;
+            // HTML export works without the browser needed for PNG capture.
+            if (!viewers.some((viewer) => viewer.id === candidate.id)) {
+              viewers.push({ id: candidate.id, title: candidate.title });
+            }
           }
           yield* Effect.logWarning(
             "Could not render guide projection",
@@ -250,11 +287,12 @@ export const makeGuideProjections = Effect.fn("ReviewGuideProjections.make")(fun
     }
     if (Result.isFailure(exportsResult)) {
       yield* Effect.logWarning("Could not compare source exports", exportsResult.failure._tag);
-      return { status: "failed" as const, images };
+      return { status: "failed" as const, images, viewers };
     }
     return {
       status,
       images,
+      ...(viewers.length ? { viewers } : {}),
       ...(typescriptApiUnavailable ? { typescriptApiUnavailable } : {}),
       ...(exportsResult.success.length ? { exports: exportsResult.success } : {}),
     };

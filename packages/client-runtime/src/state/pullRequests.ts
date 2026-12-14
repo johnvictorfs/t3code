@@ -2273,6 +2273,12 @@ export function createPullRequestEnvironmentAtoms<R, E>(
         }),
     }),
     reviewGuide,
+    projections: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:pull-requests:projections",
+      tag: WS_METHODS.pullRequestsProjections,
+      execute: (input) => routedRequest(WS_METHODS.pullRequestsProjections, input),
+      staleTimeMs: 10 * 60_000,
+    }),
     generateReviewGuide: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:pull-requests:generate-review-guide",
       tag: WS_METHODS.pullRequestsGenerateReviewGuide,

@@ -1,4 +1,10 @@
-import type { EnvironmentId, PullRequestRef, PullRequestReviewGuideStop } from "@t3tools/contracts";
+import type {
+  EnvironmentId,
+  PullRequestRef,
+  PullRequestReviewGuideStop,
+  ReviewGuideProjections,
+} from "@t3tools/contracts";
+import type { EnvironmentQueryView } from "~/state/query";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { ScrollTextIcon, TriangleAlertIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
@@ -10,6 +16,7 @@ import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { GuideProjections } from "./guide/GuideProjections";
+import { ProjectionViewer } from "./guide/ProjectionViewer";
 import type { ExcerptCommenting } from "./guide/GuideExcerpt";
 import { GuideProseContext } from "./guide/GuideProse";
 import { GuideTour } from "./guide/GuideTour";
@@ -23,6 +30,10 @@ import {
 import type { PullRequestCompletionScope } from "./PullRequestMarkdownTextarea";
 
 export function PullRequestGuideTab({
+  projectionQuery,
+  headSha,
+  baseBranch,
+  guidesEnabled,
   environmentId,
   reference,
   title,
@@ -37,6 +48,13 @@ export function PullRequestGuideTab({
   onOpenFile,
   onTourShown,
 }: {
+  projectionQuery: Pick<
+    EnvironmentQueryView<ReviewGuideProjections>,
+    "data" | "error" | "isPending" | "refresh"
+  >;
+  headSha: string | null;
+  baseBranch: string;
+  guidesEnabled: boolean;
   environmentId: EnvironmentId;
   reference: PullRequestRef;
   title: string | null;
@@ -84,68 +102,34 @@ export function PullRequestGuideTab({
           onRemove: (commentId) => removeComment(reviewKey, commentId),
           onAskAgent: onAskAboutLines,
         };
-  const guide = data?.guide ?? null;
-  const [showProjections, setShowProjections] = useState(false);
-  const projections = guide?.projections;
-  const viewingProjections = showProjections && projections !== undefined;
-  const tourShown = active && guide !== null && !viewingProjections;
+  const guide = guidesEnabled ? (data?.guide ?? null) : null;
+  const [selectedView, setSelectedView] = useState("tour");
+  const currentGuide = guide?.headSha === headSha ? guide : null;
+  const projections = projectionQuery.data ?? currentGuide?.projections;
+  const viewers = projectionQuery.data?.viewers ?? [];
+  const canView = headSha !== null && viewers.length > 0;
+  let view = selectedView;
+  if ((view === "tour" && !guide) || (view === "viewer" && !canView)) {
+    view = "projections";
+  }
+  const tourShown = active && view === "tour";
   const reportTourShown = useEffectEvent(() => onTourShown?.());
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the parent once the loaded guide tour is on screen, which data arrival can cause
   useEffect(() => {
     if (tourShown) reportTourShown();
   }, [tourShown]);
   const runState = data?.run ?? null;
-  const currentHeadSha = data?.currentHeadSha ?? null;
+  const currentHeadSha = headSha ?? data?.currentHeadSha ?? null;
   const stale = guide !== null && currentHeadSha !== null && currentHeadSha !== guide.headSha;
   const failure =
     runState?._tag === "Failed" && runState.headSha === currentHeadSha ? runState.detail : null;
   const writeButton = (label: string, size: "sm" | "xs") =>
-    canWrite ? (
+    guidesEnabled && canWrite ? (
       <Button size={size} variant="outline" disabled={running} onClick={() => void write()}>
         {running ? <Spinner /> : <ScrollTextIcon aria-hidden className="size-3.5" />}
         {running ? gt`Reading the change...` : label}
       </Button>
     ) : null;
-
-  if (guide === null) {
-    if (query.isPending && data === null) {
-      return (
-        <div
-          tabIndex={-1}
-          data-workspace-focus-default
-          className="flex min-h-48 items-center justify-center outline-none"
-        >
-          <Spinner />
-        </div>
-      );
-    }
-    return (
-      <div
-        tabIndex={-1}
-        data-workspace-focus-default
-        className="scrollbar-gutter-both flex h-full flex-col items-center justify-center-safe gap-2 overflow-y-auto px-4 py-10 text-center outline-none"
-      >
-        <p className="text-sm font-medium text-foreground">
-          {running
-            ? gt`Writing a review guide`
-            : failure === null
-              ? gt`No review guide yet`
-              : gt`Could not write a review guide`}
-        </p>
-        <p className="max-w-md text-xs text-muted-foreground">
-          {running
-            ? (query.error ??
-              gt`An agent is reading the change. A large one takes a few minutes. You can leave; you will be told when it is ready.`)
-            : failure === null
-              ? (query.error ??
-                gt`A guide is a tour of the change: stops through the code in reading order, with the calls only a maintainer can make.`)
-              : resolve(FAILURE_HINT)}
-        </p>
-        {writeButton(failure === null ? gt`Write guide` : gt`Try again`, "sm")}
-        {failure === null || running ? null : <FailureDetails detail={failure} />}
-      </div>
-    );
-  }
 
   const banner =
     stale || failure !== null || running ? (
@@ -169,56 +153,102 @@ export function PullRequestGuideTab({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {projections ? (
-        <div className="border-b border-border/60 px-4 py-2">
-          <ToggleGroup
-            aria-label={gt`Guide`}
-            value={[viewingProjections ? "projections" : "tour"]}
-            onValueChange={([value]) => {
-              if (value) {
-                setShowProjections(value === "projections");
-              }
-            }}
-          >
-            <Toggle value="tour">{gt`Review tour`}</Toggle>
-            <Toggle value="projections">{gt`Projections`}</Toggle>
-          </ToggleGroup>
-        </div>
+      <div className="flex shrink-0 items-center justify-between gap-2 overflow-x-auto border-b border-border/60 px-4 py-2">
+        <ToggleGroup
+          aria-label={gt`Guide`}
+          value={[view]}
+          onValueChange={([value]) => {
+            if (value) {
+              setSelectedView(value);
+            }
+          }}
+        >
+          {guide ? <Toggle value="tour">{gt`Review tour`}</Toggle> : null}
+          <Toggle value="projections">{gt`Projections`}</Toggle>
+          {canView ? <Toggle value="viewer">{gt`Interactive`}</Toggle> : null}
+        </ToggleGroup>
+        {!guide ? writeButton(failure === null ? gt`Write guide` : gt`Try again`, "sm") : null}
+      </div>
+      {view === "viewer" && headSha && active ? (
+        <ProjectionViewer
+          key={`${headSha}:${baseBranch}`}
+          environmentId={environmentId}
+          input={{ ...reference, headSha, baseBranch }}
+          viewers={viewers}
+        />
       ) : null}
-      {viewingProjections ? (
-        <div className="min-h-0 flex-1 overflow-auto scrollbar-gutter-both">
+      {view === "projections" ? (
+        <div
+          tabIndex={-1}
+          data-workspace-focus-default
+          className="min-h-0 flex-1 overflow-auto scrollbar-gutter-both outline-none"
+        >
           <div className="mx-auto flex max-w-6xl flex-col gap-5 p-4">
-            {banner}
-            <GuideProjections
-              projections={projections}
-              stops={guide.stops}
-              onOpenFile={onOpenFile}
-            />
+            {guide ? banner : null}
+            {guidesEnabled && !guide ? (
+              <>
+                {query.error ? <Alert>{query.error}</Alert> : null}
+                {failure && !running ? (
+                  <Alert variant="warning">
+                    <AlertDescription>
+                      {resolve(FAILURE_HINT)}
+                      <FailureDetails detail={failure} />
+                    </AlertDescription>
+                  </Alert>
+                ) : null}
+              </>
+            ) : null}
+            {projectionQuery.isPending ? <Spinner /> : null}
+            {projectionQuery.error || !headSha ? (
+              <Alert variant="warning">
+                <AlertDescription>
+                  {projectionQuery.error ?? gt`The pull request has no head commit to compare.`}
+                </AlertDescription>
+              </Alert>
+            ) : null}
+            {projectionQuery.error || (projections && projections.status !== "complete") ? (
+              <Button
+                className="self-start"
+                size="xs"
+                variant="outline"
+                disabled={projectionQuery.isPending}
+                onClick={projectionQuery.refresh}
+              >{gt`Retry`}</Button>
+            ) : null}
+            {projections || currentGuide ? (
+              <GuideProjections
+                projections={projections}
+                stops={currentGuide?.stops ?? []}
+                onOpenFile={onOpenFile}
+              />
+            ) : null}
           </div>
         </div>
       ) : null}
-      <div hidden={viewingProjections} className="min-h-0 flex-1">
-        <GuideProseContext value={{ environmentId, cwd: workspaceRoot }}>
-          <GuideTour
-            environmentId={environmentId}
-            reference={reference}
-            guide={guide}
-            banner={banner}
-            active={tourShown}
-            commenting={commenting}
-            onAsk={
-              onAskAboutStop === null
-                ? null
-                : (index, question) => {
-                    const stop = guide.stops[index];
-                    if (stop !== undefined) onAskAboutStop(stop, index, question);
-                  }
-            }
-            onFinish={onFinishReview}
-            onOpenFile={onOpenFile}
-          />
-        </GuideProseContext>
-      </div>
+      {guide ? (
+        <div hidden={view !== "tour"} className="min-h-0 flex-1">
+          <GuideProseContext value={{ environmentId, cwd: workspaceRoot }}>
+            <GuideTour
+              environmentId={environmentId}
+              reference={reference}
+              guide={currentGuide && projections ? { ...guide, projections } : guide}
+              banner={banner}
+              active={tourShown}
+              commenting={commenting}
+              onAsk={
+                onAskAboutStop === null
+                  ? null
+                  : (index, question) => {
+                      const stop = guide.stops[index];
+                      if (stop !== undefined) onAskAboutStop(stop, index, question);
+                    }
+              }
+              onFinish={onFinishReview}
+              onOpenFile={onOpenFile}
+            />
+          </GuideProseContext>
+        </div>
+      ) : null}
     </div>
   );
 }
