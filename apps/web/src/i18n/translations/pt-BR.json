@@ -7348,6 +7348,9 @@
   "2039a182936c952f": "Escrito antes do push mais recente.",
   "89fe22755a8eca0f": "Não foi possível reescrever este guia. Verifique o modelo do guia de revisão em Configurações → Controle de versão.",
   "d951ede18d88ab8c": "Reescrever",
+  "2fa91fb3ada44fbd": "Guia",
+  "21f01eabc7b5096e": "Tour de revisão",
+  "fbd56c3a14be40ea": "Projections",
   "7adad5c4beaec7e8": ["Não foi possível aplicar ", ["names"]],
   "105c3b2b04dec440": ["Não foi possível remover ", ["names"]],
   "afc6809ede6abcbb": "O host recusou. Verifique se você tem acesso de triagem neste repositório.",
@@ -12556,8 +12559,26 @@
   "400e883fd0e1a9b6": "Abrir em Código",
   "67d8d81163c601bc": [["count", "plural", { "one": [["count"], " nota"], "other": [["count"], " notas"] }]],
   "00e01016036ec853": "Notas desta parada",
+<<<<<<< HEAD
   "21f01eabc7b5096e": "Tour de revisão",
   "16d94435a8c5fa70": [["total", "plural", { "one": [["reviewed"], " de ", ["total"], " lido"], "other": [["reviewed"], " de ", ["total"], " lidos"] }]],
+=======
+  "51be5c8876b9b110": "O diagrama da API do TypeScript não está disponível. O guia compara os nomes exportados sem resolver os tipos.",
+  "066217798e6896ad": "Agente",
+  "6cd541ede6a4f5ba": "Instale a CLI do Projections no servidor do T3 Code e gere o guia novamente.",
+  "8b9eb24ae09f45b8": "Não foi possível gerar alguns diagramas. Confira os logs do servidor e gere o guia novamente.",
+  "ae5a0cd3c4568202": "Este pull request não altera nenhuma das projeções aceitas.",
+  "16d94435a8c5fa70": [
+    [
+      "total",
+      "plural",
+      {
+        "one": [["reviewed"], " de ", ["total"], " lido"],
+        "other": [["reviewed"], " de ", ["total"], " lidos"]
+      }
+    ]
+  ],
+>>>>>>> 2dd9940aa07 (Add visual pull request guides and remember collapsed PR groups)
   "a4d53f024fc1fa78": ["Parada ", ["number"], ", lida"],
   "3c1b7cb5b0ae0669": "Olhe com atenção",
   "b4c1ea2f33787ddd": "Um tradeoff a ponderar",

@@ -118,6 +118,7 @@ const reviewGuideInput = {
   description: "",
   baseBranch: "main",
   baseCommit: "base",
+  diffPath: "/tmp/checkout/t3-review-test.diff",
   settledReview: "",
   modelSelection: createModelSelection(
     ProviderInstanceId.make("claudeAgent"),
@@ -150,6 +151,7 @@ it.layer(layerClaudeTextGenerationTest)("ClaudeTextGeneration", (it) => {
           output: JSON.stringify({ structured_output: { stops: [] } }),
           // The CLI loads no settings file of its own.
           argsMustContain: "--setting-sources  --disable-slash-commands",
+          stdinMustContain: reviewGuideInput.diffPath,
           argsMustNotContain: "ENDPOINT",
           expectedTools: "Read,Grep,Glob,Bash",
           settingsLog,

@@ -1,3 +1,6 @@
+import { makeGuideProjections } from "./reviewGuideProjections.ts";
+import { compareGuideExports } from "./reviewGuideExports.ts";
+import { ChildProcessSpawner } from "effect/process";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
@@ -170,6 +173,20 @@ const stack = (repositories: {
     { number: 9, title: "Unpushed", headSha: "f".repeat(40), headBranch: "gone", state: "open" },
   ],
 });
+
+const featureGuide = {
+  stops: [
+    {
+      title: "Feature",
+      summary: "The change.",
+      attention: null,
+      files: [{ path: "feature.txt" }],
+      excerpts: [],
+      notes: [],
+      questions: [],
+    },
+  ],
+};
 
 const makeService = (input: {
   readonly root: string;
@@ -361,6 +378,112 @@ it.layer(layerBase, { excludeTestServices: true })("PullRequestReviewGuideServic
       assert.isFalse(fetchedRefs.some((ref) => ref.startsWith("-")));
       const fs = yield* FileSystem.FileSystem;
       assert.isFalse(yield* fs.exists(`${repositories.root}/injected`));
+    }),
+  );
+
+  it.effect("compares exported names from both revisions without installing the PR", () =>
+    Effect.gen(function* () {
+      const { workspace } = yield* makeRepositories;
+      const fs = yield* FileSystem.FileSystem;
+      yield* fs.writeFileString(
+        `${workspace}/index.ts`,
+        `// café\nexport { previous, stable } from "./missing";`,
+      );
+      yield* fs.writeFileString(`${workspace}/gone.ts`, "export const removed = 1;");
+      yield* git(workspace, ["add", "index.ts", "gone.ts"]);
+      const base = yield* git(workspace, ["write-tree"]);
+      yield* fs.writeFileString(
+        `${workspace}/index.ts`,
+        `export { stable, next as current } from "./missing";`,
+      );
+      yield* fs.writeFileString(`${workspace}/new.ts`, `export type { Product } from "./product";`);
+      yield* git(workspace, ["add", "index.ts", "new.ts"]);
+      yield* git(workspace, ["update-index", "--force-remove", "gone.ts"]);
+      const head = yield* git(workspace, ["write-tree"]);
+      assert.deepStrictEqual(
+        yield* compareGuideExports(workspace, base, head, ["index.ts", "gone.ts", "new.ts"]),
+        [
+          { path: "index.ts", added: ["current"], removed: ["previous"] },
+          { path: "gone.ts", added: [], removed: ["removed"] },
+          { path: "new.ts", added: ["Product"], removed: [] },
+        ],
+      );
+    }),
+  );
+  it.effect("renders all matching file projections without trusting the checkout", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const png =
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+      const schema = {
+        id: "schema",
+        title: "Database",
+        extractor: "prisma-schema",
+        basis: { file: "schema.prisma" },
+        requiresTrust: false,
+      };
+      const candidates = [
+        { ...schema, id: "unsafe", requiresTrust: true },
+        { ...schema, id: "other", basis: { file: "elsewhere.prisma" } },
+        schema,
+        ...["a", "b", "c"].map((id) => ({
+          ...schema,
+          id,
+          title: id,
+          basis: { file: `${id}.prisma` },
+        })),
+      ];
+      const response = (value: unknown) => ({
+        exitCode: ChildProcessSpawner.ExitCode(0),
+        stdout: JSON.stringify(value),
+        stderr: "",
+        stdoutTruncated: false,
+        stderrTruncated: false,
+      });
+      const compare = yield* makeGuideProjections().pipe(
+        Effect.provideService(VcsProcess.VcsProcess, {
+          run: ({ args }) => {
+            assert.notInclude(args, "--trust");
+            if (args[0] === "explore") {
+              return Effect.succeed(response({ candidates }));
+            }
+            assert.deepStrictEqual(args.slice(0, 3), ["compare", "base..head", "-p"]);
+            assert.include(["schema", "a", "b", "c"], args[3]);
+            const file = args[args.indexOf("--png") + 1]!;
+            return fs.writeFile(file, Buffer.from(png, "base64")).pipe(
+              Effect.orDie,
+              Effect.as(
+                response({
+                  before: { extraction: { entities: [], relationships: [] } },
+                  after: {
+                    extraction: {
+                      entities: [{ id: "table:1", label: "products" }],
+                      relationships: [],
+                    },
+                  },
+                  comparison: {
+                    changes: [
+                      { collection: "entities", status: "added", before: [], after: ["table:1"] },
+                    ],
+                  },
+                }),
+              ),
+            );
+          },
+        }),
+      );
+      const files = ["schema.prisma", "a.prisma", "b.prisma", "c.prisma"];
+      assert.deepStrictEqual(yield* compare("checkout", "base", "head", files), {
+        status: "complete",
+        images: files.map((path) => ({
+          title: path === "schema.prisma" ? "Database" : path.replace(".prisma", ""),
+          paths: [path],
+          png,
+          width: 1,
+          height: 1,
+          changes: [{ id: "table:1", status: "added" as const, label: "products" }],
+        })),
+      });
     }),
   );
 

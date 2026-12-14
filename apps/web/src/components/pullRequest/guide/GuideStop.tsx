@@ -43,6 +43,7 @@ const ATTENTION_LABELS = {
 
 export function GuideStop({
   stop,
+  diagrams,
   index,
   stopCount,
   railOpen,
@@ -59,6 +60,7 @@ export function GuideStop({
   onOpenFile,
 }: {
   stop: PullRequestReviewGuideStop;
+  diagrams: ReactNode;
   index: number;
   stopCount: number;
   railOpen: boolean;
@@ -160,6 +162,7 @@ export function GuideStop({
           </Alert>
         ) : null}
 
+        {diagrams}
         {stop.excerpts.length > 0 ? (
           <div className="flex min-w-0 flex-col gap-4">
             <DiffWorkerPoolProvider>

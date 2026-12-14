@@ -176,8 +176,22 @@ export function normalizeReviewGuide(
         files.set(file.path, file);
       }
     }
-    return { ...stop, files: [...files.values()] };
+    const keptFiles = [...files.values()];
+    const paths = new Set([...keptFiles, ...stop.excerpts].map(({ path }) => path));
+    const flow = stop.flow
+      ?.filter(
+        ({ from, action, to, path }) =>
+          paths.has(path) &&
+          from !== to &&
+          [from, action, to].every((label) => nonEmpty(label) && label.length <= 100),
+      )
+      .slice(0, 8);
+    return { ...stop, files: keptFiles, ...(flow ? { flow } : {}) };
   });
+  // A refusal with no grounded stops is not a tour of "Other files".
+  if (placed.size === 0 && change.files.length > 0) {
+    return { stops: [] };
+  }
   const unplaced = change.files.filter((path) => !placed.has(path));
   if (unplaced.length > 0) {
     stops.push({

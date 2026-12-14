@@ -7618,6 +7618,9 @@
   "2039a182936c952f": "Vor dem letzten Push geschrieben.",
   "89fe22755a8eca0f": "Dieser Leitfaden konnte nicht neu geschrieben werden. Prüfe das Modell für Review-Leitfäden unter Einstellungen → Versionskontrolle.",
   "d951ede18d88ab8c": "Neu schreiben",
+  "2fa91fb3ada44fbd": "Leitfaden",
+  "21f01eabc7b5096e": "Review-Tour",
+  "fbd56c3a14be40ea": "Projections",
   "7adad5c4beaec7e8": [["names"], " konnte nicht hinzugefügt werden"],
   "105c3b2b04dec440": [["names"], " konnte nicht entfernt werden"],
   "afc6809ede6abcbb": "Der Host hat es abgelehnt. Prüfe, ob du Triage-Zugriff auf dieses Repository hast.",
@@ -12848,8 +12851,26 @@
   "400e883fd0e1a9b6": "In Code öffnen",
   "67d8d81163c601bc": [["count", "plural", { "one": [["count"], " Notiz"], "other": [["count"], " Notizen"] }]],
   "00e01016036ec853": "Notizen zu diesem Halt",
+<<<<<<< HEAD
   "21f01eabc7b5096e": "Review-Tour",
   "16d94435a8c5fa70": [["total", "plural", { "one": [["reviewed"], " von ", ["total"], " gelesen"], "other": [["reviewed"], " von ", ["total"], " gelesen"] }]],
+=======
+  "51be5c8876b9b110": "Das TypeScript-API-Diagramm ist nicht verfügbar. Der Leitfaden vergleicht die Exportnamen, ohne Typen aufzulösen.",
+  "066217798e6896ad": "Agent",
+  "6cd541ede6a4f5ba": "Installiere die Projections-CLI auf dem T3 Code-Server und erstelle den Leitfaden erneut.",
+  "8b9eb24ae09f45b8": "Einige Diagramme konnten nicht erstellt werden. Prüfe die Serverprotokolle und erstelle den Leitfaden erneut.",
+  "ae5a0cd3c4568202": "Dieser Pull Request ändert keine der unterstützten Projektionen.",
+  "16d94435a8c5fa70": [
+    [
+      "total",
+      "plural",
+      {
+        "one": [["reviewed"], " von ", ["total"], " gelesen"],
+        "other": [["reviewed"], " von ", ["total"], " gelesen"]
+      }
+    ]
+  ],
+>>>>>>> 2dd9940aa07 (Add visual pull request guides and remember collapsed PR groups)
   "a4d53f024fc1fa78": ["Halt ", ["number"], ", gelesen"],
   "3c1b7cb5b0ae0669": "Genau hinsehen",
   "b4c1ea2f33787ddd": "Ein Zielkonflikt zum Abwägen",
