@@ -501,7 +501,10 @@ describe("sidebar render isolation", () => {
       new Map([
         [
           activeProject.environmentId,
-          { environment: { capabilities: {} } } as unknown as EnvironmentServerConfig,
+          {
+            environment: { capabilities: {} },
+            settings: { workstreams: {} },
+          } as unknown as EnvironmentServerConfig,
         ],
       ]),
     );
@@ -604,7 +607,10 @@ describe("sidebar settle sweep", () => {
       new Map([
         [
           activeProject.environmentId,
-          { environment: { capabilities: {} } } as unknown as EnvironmentServerConfig,
+          {
+            environment: { capabilities: {} },
+            settings: { workstreams: {} },
+          } as unknown as EnvironmentServerConfig,
         ],
       ]),
     );
@@ -1085,6 +1091,7 @@ describe("sidebar thread card layout", () => {
     // A server config is what lets rows show linked pull requests and issues.
     const serverConfig = {
       environment: { capabilities: {} },
+      settings: { workstreams: {} },
     } as unknown as EnvironmentServerConfig;
     vi.mocked(useServerConfigs).mockReturnValue(
       new Map([
@@ -1339,7 +1346,13 @@ describe("sidebar thread group collapse", () => {
     ]);
     vi.mocked(useServerConfigs).mockReturnValue(
       new Map([
-        [proj.environmentId, { environment: { environmentId: proj.environmentId } } as never],
+        [
+          proj.environmentId,
+          {
+            environment: { environmentId: proj.environmentId },
+            settings: { workstreams: {} },
+          } as never,
+        ],
       ]),
     );
     vi.mocked(useThreadRouteTarget).mockReturnValue(null);

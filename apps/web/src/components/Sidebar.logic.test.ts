@@ -35,7 +35,6 @@ import {
   threadGroupDestinations,
   groupSidebarThreadsByWorkstream,
   resolveSidebarFolderDot,
-  sidebarFolderExpansionKeys,
   withoutRemovedCheckout,
 } from "./Sidebar.logic";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";

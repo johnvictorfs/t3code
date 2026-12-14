@@ -1644,6 +1644,7 @@ const make = Effect.gen(function* () {
               projectId: input.projectId,
               title: input.title,
               ...(input.titleRenamed === true ? { titleRenamed: true } : {}),
+              ...(input.workstreamId === undefined ? {} : { workstreamId: input.workstreamId }),
               modelSelection: input.modelSelection,
               runtimeMode: input.runtimeMode,
               interactionMode: input.interactionMode,

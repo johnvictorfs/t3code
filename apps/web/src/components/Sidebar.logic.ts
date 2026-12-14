@@ -31,7 +31,6 @@ import {
   type ResolvedKeybindingsConfig,
   type ScopedProjectRef,
   type ScopedThreadRef,
-  type ThreadId,
   type Workstream,
   type WorkstreamId,
   type Workstreams,
