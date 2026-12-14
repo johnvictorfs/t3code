@@ -11,6 +11,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { isCommandPaletteOpen } from "~/commandPaletteBus";
 
 import { GuideRail } from "./GuideRail";
+import { GuideFlow, ProjectionImage } from "./GuideProjections";
 import { GuideStop } from "./GuideStop";
 import type { ExcerptCommenting } from "./GuideExcerpt";
 import {
@@ -140,6 +141,20 @@ export function GuideTour({
             <GuideStop
               key={position}
               stop={stop}
+              diagrams={
+                <>
+                  {active && stop.flow?.length ? <GuideFlow flow={stop.flow} /> : null}
+                  {guide.projections?.images
+                    .filter((image) => image.paths.some((path) => wantedPaths.includes(path)))
+                    .map((image) => (
+                      <ProjectionImage
+                        key={image.title + image.paths[0]}
+                        image={image}
+                        onOpenFile={onOpenFile}
+                      />
+                    ))}
+                </>
+              }
               index={position}
               stopCount={stopCount}
               railOpen={railOpen}

@@ -31,6 +31,16 @@ export type PullRequestReviewGuideNote = typeof PullRequestReviewGuideNote.Type;
 export const PullRequestReviewGuideStop = Schema.Struct({
   title: TrimmedNonEmptyString,
   summary: Schema.String,
+  flow: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        from: Schema.String,
+        action: Schema.String,
+        to: Schema.String,
+        path: GuidePath,
+      }),
+    ),
+  ),
   attention: Schema.NullOr(PullRequestReviewGuideAttention),
   excerpts: Schema.Array(PullRequestReviewGuideExcerpt),
   files: Schema.Array(
@@ -44,11 +54,45 @@ export const PullRequestReviewGuideStop = Schema.Struct({
 });
 export type PullRequestReviewGuideStop = typeof PullRequestReviewGuideStop.Type;
 
+export const ReviewGuideProjections = Schema.Struct({
+  status: Schema.Literals(["complete", "unavailable", "failed"]),
+  typescriptApiUnavailable: Schema.optionalKey(Schema.Boolean),
+  exports: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        path: GuidePath,
+        added: Schema.Array(Schema.String),
+        removed: Schema.Array(Schema.String),
+      }),
+    ),
+  ),
+  images: Schema.Array(
+    Schema.Struct({
+      title: TrimmedNonEmptyString,
+      paths: Schema.Array(GuidePath),
+      png: Schema.NonEmptyString,
+      width: PositiveInt,
+      height: PositiveInt,
+      changes: Schema.optionalKey(
+        Schema.Array(
+          Schema.Struct({
+            status: Schema.Literals(["added", "removed", "modified"]),
+            id: Schema.String,
+            label: Schema.String,
+          }),
+        ),
+      ),
+    }),
+  ),
+});
+export type ReviewGuideProjections = typeof ReviewGuideProjections.Type;
+
 export const PullRequestReviewGuide = Schema.Struct({
   headSha: TrimmedNonEmptyString,
   generatedAt: IsoDateTime,
   modelSelection: ModelSelection,
   stops: Schema.Array(PullRequestReviewGuideStop),
+  projections: Schema.optionalKey(ReviewGuideProjections),
 });
 export type PullRequestReviewGuide = typeof PullRequestReviewGuide.Type;
 

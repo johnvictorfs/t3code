@@ -26,6 +26,7 @@ import {
   ThreadId,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
+import * as Struct from "effect/Struct";
 import * as McpSchema from "effect/ai/McpSchema";
 import * as Tool from "effect/ai/Tool";
 import * as Toolkit from "effect/ai/Toolkit";
@@ -538,7 +539,7 @@ export type WritePullRequestGuidesResult = typeof WritePullRequestGuidesResult.T
 
 export const ReadPullRequestGuideResult = Schema.Struct({
   ...PullRequestIdentity,
-  guide: Schema.NullOr(PullRequestReviewGuide),
+  guide: Schema.NullOr(PullRequestReviewGuide.mapFields(Struct.omit(["projections"]))),
   run: Schema.NullOr(PullRequestReviewGuideRun),
   currentHeadSha: Schema.NullOr(Schema.String),
   stale: Schema.Boolean.annotate({

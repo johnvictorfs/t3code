@@ -14894,6 +14894,9 @@
   "2039a182936c952f": "Rédigé avant le dernier push.",
   "89fe22755a8eca0f": "Impossible de réécrire ce guide. Vérifiez le modèle du guide de revue dans Paramètres → Gestion de versions.",
   "d951ede18d88ab8c": "Réécrire",
+  "2fa91fb3ada44fbd": "Guide",
+  "21f01eabc7b5096e": "Visite de revue",
+  "fbd56c3a14be40ea": "Projections",
   "7adad5c4beaec7e8": ["Impossible d’ajouter ", ["names"]],
   "105c3b2b04dec440": ["Impossible de retirer ", ["names"]],
   "afc6809ede6abcbb": "L’hôte a refusé. Vérifiez que vous avez l’accès de tri sur ce dépôt.",
@@ -23545,7 +23548,11 @@
     ]
   ],
   "00e01016036ec853": "Notes sur cette étape",
-  "21f01eabc7b5096e": "Visite de revue",
+  "51be5c8876b9b110": "Le diagramme de l'API TypeScript est indisponible. Le guide compare les noms exportés sans résoudre les types.",
+  "066217798e6896ad": "Agent",
+  "6cd541ede6a4f5ba": "Installez la CLI Projections sur le serveur T3 Code, puis régénérez le guide.",
+  "8b9eb24ae09f45b8": "Certains diagrammes n'ont pas pu être générés. Consultez les journaux du serveur et régénérez le guide.",
+  "ae5a0cd3c4568202": "Cette pull request ne modifie aucune des projections prises en charge.",
   "16d94435a8c5fa70": [
     [
       "total",

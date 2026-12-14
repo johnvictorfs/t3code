@@ -90,6 +90,7 @@ export interface ReviewGuideStackLayer {
 }
 
 export interface ReviewGuideGenerationInput {
+  diffPath: string;
   /** A scratch checkout of the pull request's head. */
   cwd: string;
   /** The project folder the checkout was made from; the user's own relative paths resolve here. */
@@ -106,10 +107,7 @@ export interface ReviewGuideGenerationInput {
   projectId?: ProjectId | null | undefined;
 }
 
-export type ReviewGuideGenerationResult = Omit<
-  PullRequestReviewGuide,
-  "headSha" | "generatedAt" | "modelSelection"
->;
+export type ReviewGuideGenerationResult = Pick<PullRequestReviewGuide, "stops">;
 
 export interface TranscriptionPostProcessingInput {
   cwd: string;

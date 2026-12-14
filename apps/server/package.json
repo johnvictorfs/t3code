@@ -81,6 +81,7 @@
     "stream-json": "3.7.0",
     "tldts": "catalog:",
     "transcribe-cpp": "0.6.0",
+    "typescript": "~6.0.3",
     "undici": "catalog:",
     "yaml": "catalog:",
     "yauzl": "^3.4.0",

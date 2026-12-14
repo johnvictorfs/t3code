@@ -1,13 +1,15 @@
 import type { EnvironmentId, PullRequestRef, PullRequestReviewGuideStop } from "@t3tools/contracts";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { ScrollTextIcon, TriangleAlertIcon } from "lucide-react";
-import { useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
 import type { ReviewCommentContext } from "~/reviewCommentContext";
 
 import { Alert, AlertAction, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
+import { Toggle, ToggleGroup } from "../ui/toggle-group";
+import { GuideProjections } from "./guide/GuideProjections";
 import type { ExcerptCommenting } from "./guide/GuideExcerpt";
 import { GuideProseContext } from "./guide/GuideProse";
 import { GuideTour } from "./guide/GuideTour";
@@ -83,7 +85,10 @@ export function PullRequestGuideTab({
           onAskAgent: onAskAboutLines,
         };
   const guide = data?.guide ?? null;
-  const tourShown = active && guide !== null;
+  const [showProjections, setShowProjections] = useState(false);
+  const projections = guide?.projections;
+  const viewingProjections = showProjections && projections !== undefined;
+  const tourShown = active && guide !== null && !viewingProjections;
   const reportTourShown = useEffectEvent(() => onTourShown?.());
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the parent once the loaded guide tour is on screen, which data arrival can cause
   useEffect(() => {
@@ -163,26 +168,58 @@ export function PullRequestGuideTab({
     ) : null;
 
   return (
-    <GuideProseContext value={{ environmentId, cwd: workspaceRoot }}>
-      <GuideTour
-        environmentId={environmentId}
-        reference={reference}
-        guide={guide}
-        banner={banner}
-        active={active}
-        commenting={commenting}
-        onAsk={
-          onAskAboutStop === null
-            ? null
-            : (index, question) => {
-                const stop = guide.stops[index];
-                if (stop !== undefined) onAskAboutStop(stop, index, question);
+    <div className="flex h-full min-h-0 flex-col">
+      {projections ? (
+        <div className="border-b border-border/60 px-4 py-2">
+          <ToggleGroup
+            aria-label={gt`Guide`}
+            value={[viewingProjections ? "projections" : "tour"]}
+            onValueChange={([value]) => {
+              if (value) {
+                setShowProjections(value === "projections");
               }
-        }
-        onFinish={onFinishReview}
-        onOpenFile={onOpenFile}
-      />
-    </GuideProseContext>
+            }}
+          >
+            <Toggle value="tour">{gt`Review tour`}</Toggle>
+            <Toggle value="projections">{gt`Projections`}</Toggle>
+          </ToggleGroup>
+        </div>
+      ) : null}
+      {viewingProjections ? (
+        <div className="min-h-0 flex-1 overflow-auto scrollbar-gutter-both">
+          <div className="mx-auto flex max-w-6xl flex-col gap-5 p-4">
+            {banner}
+            <GuideProjections
+              projections={projections}
+              stops={guide.stops}
+              onOpenFile={onOpenFile}
+            />
+          </div>
+        </div>
+      ) : null}
+      <div hidden={viewingProjections} className="min-h-0 flex-1">
+        <GuideProseContext value={{ environmentId, cwd: workspaceRoot }}>
+          <GuideTour
+            environmentId={environmentId}
+            reference={reference}
+            guide={guide}
+            banner={banner}
+            active={tourShown}
+            commenting={commenting}
+            onAsk={
+              onAskAboutStop === null
+                ? null
+                : (index, question) => {
+                    const stop = guide.stops[index];
+                    if (stop !== undefined) onAskAboutStop(stop, index, question);
+                  }
+            }
+            onFinish={onFinishReview}
+            onOpenFile={onOpenFile}
+          />
+        </GuideProseContext>
+      </div>
+    </div>
   );
 }
 

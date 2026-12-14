@@ -33,6 +33,7 @@ export function reviewGuideInputFromPullRequest(
   detail: PullRequestDetail,
   activity: PullRequestActivity,
   baseCommit: string,
+  diffPath: string,
 ): Omit<ReviewGuideGenerationInput, "cwd" | "projectCwd" | "modelSelection"> {
   return {
     number: detail.number,
@@ -40,6 +41,7 @@ export function reviewGuideInputFromPullRequest(
     description: detail.body,
     baseBranch: detail.baseBranch,
     baseCommit,
+    diffPath,
     settledReview: settledReviewSummary(activity),
   };
 }

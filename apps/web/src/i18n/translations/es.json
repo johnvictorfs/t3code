@@ -14824,6 +14824,9 @@
   "2039a182936c952f": "Escrita antes del último push.",
   "89fe22755a8eca0f": "No se pudo reescribir esta guía. Revisa el modelo de la guía de revisión en Ajustes → Control de versiones.",
   "d951ede18d88ab8c": "Reescribir",
+  "2fa91fb3ada44fbd": "Guía",
+  "21f01eabc7b5096e": "Recorrido de revisión",
+  "fbd56c3a14be40ea": "Projections",
   "7adad5c4beaec7e8": ["No se pudo añadir ", ["names"]],
   "105c3b2b04dec440": ["No se pudo quitar ", ["names"]],
   "afc6809ede6abcbb": "El host lo rechazó. Comprueba que tienes acceso de triaje en este repositorio.",
@@ -23438,7 +23441,11 @@
     ]
   ],
   "00e01016036ec853": "Notas de esta parada",
-  "21f01eabc7b5096e": "Recorrido de revisión",
+  "51be5c8876b9b110": "El diagrama de la API de TypeScript no está disponible. La guía compara los nombres exportados sin resolver los tipos.",
+  "066217798e6896ad": "Agente",
+  "6cd541ede6a4f5ba": "Instala la CLI de Projections en el servidor de T3 Code y vuelve a generar la guía.",
+  "8b9eb24ae09f45b8": "No se pudieron generar algunos diagramas. Revisa los registros del servidor y vuelve a generar la guía.",
+  "ae5a0cd3c4568202": "Esta solicitud de extracción no cambia ninguna de las proyecciones compatibles.",
   "16d94435a8c5fa70": [
     [
       "total",

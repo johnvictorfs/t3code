@@ -9,9 +9,11 @@ import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import * as Queue from "effect/Queue";
 import * as Tracer from "effect/Tracer";
+import { ChildProcessSpawner } from "effect/process";
 import {
   ProjectId,
   GitCommandError,
+  VcsProcessSpawnError,
   type PullRequestActivity,
   type PullRequestDetail,
   type PullRequestStack,
@@ -28,8 +30,10 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
+import { compareGuideExports } from "./reviewGuideExports.ts";
 import * as PullRequestReviewGuideService from "./PullRequestReviewGuideService.ts";
 import * as PullRequestService from "./PullRequestService.ts";
+import { makeGuideProjections } from "./reviewGuideProjections.ts";
 
 const projectId = ProjectId.make("project-1");
 const ACME_APP = {
@@ -148,6 +152,20 @@ const stack = (repositories: {
   ],
 });
 
+const featureGuide = {
+  stops: [
+    {
+      title: "Feature",
+      summary: "The change.",
+      attention: null,
+      files: [{ path: "feature.txt" }],
+      excerpts: [],
+      notes: [],
+      questions: [],
+    },
+  ],
+};
+
 const makeLayer = (input: {
   readonly root: string;
   readonly remote: string;
@@ -163,6 +181,12 @@ const makeLayer = (input: {
   readonly locator?: typeof ACME_APP.locator;
 }) =>
   PullRequestReviewGuideService.layer.pipe(
+    Layer.provide(
+      Layer.succeed(VcsProcess.VcsProcess, {
+        run: ({ command, operation, cwd }) =>
+          Effect.fail(new VcsProcessSpawnError({ command, operation, cwd, cause: "missing CLI" })),
+      }),
+    ),
     Layer.provide(
       Layer.effect(
         PullRequestReviewGuides.PullRequestReviewGuideRepository,
@@ -364,6 +388,112 @@ const startSingleBranchRun = (input: {
   });
 
 it.layer(layerBase, { excludeTestServices: true })("PullRequestReviewGuideService", (it) => {
+  it.effect("compares exported names from both revisions without installing the PR", () =>
+    Effect.gen(function* () {
+      const { workspace } = yield* makeRepositories;
+      const fs = yield* FileSystem.FileSystem;
+      yield* fs.writeFileString(
+        `${workspace}/index.ts`,
+        `// café\nexport { previous, stable } from "./missing";`,
+      );
+      yield* fs.writeFileString(`${workspace}/gone.ts`, "export const removed = 1;");
+      yield* git(workspace, ["add", "index.ts", "gone.ts"]);
+      const base = yield* git(workspace, ["write-tree"]);
+      yield* fs.writeFileString(
+        `${workspace}/index.ts`,
+        `export { stable, next as current } from "./missing";`,
+      );
+      yield* fs.writeFileString(`${workspace}/new.ts`, `export type { Product } from "./product";`);
+      yield* git(workspace, ["add", "index.ts", "new.ts"]);
+      yield* git(workspace, ["update-index", "--force-remove", "gone.ts"]);
+      const head = yield* git(workspace, ["write-tree"]);
+      assert.deepStrictEqual(
+        yield* compareGuideExports(workspace, base, head, ["index.ts", "gone.ts", "new.ts"]),
+        [
+          { path: "index.ts", added: ["current"], removed: ["previous"] },
+          { path: "gone.ts", added: [], removed: ["removed"] },
+          { path: "new.ts", added: ["Product"], removed: [] },
+        ],
+      );
+    }),
+  );
+  it.effect("renders all matching file projections without trusting the checkout", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const png =
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+      const schema = {
+        id: "schema",
+        title: "Database",
+        extractor: "prisma-schema",
+        basis: { file: "schema.prisma" },
+        requiresTrust: false,
+      };
+      const candidates = [
+        { ...schema, id: "unsafe", requiresTrust: true },
+        { ...schema, id: "other", basis: { file: "elsewhere.prisma" } },
+        schema,
+        ...["a", "b", "c"].map((id) => ({
+          ...schema,
+          id,
+          title: id,
+          basis: { file: `${id}.prisma` },
+        })),
+      ];
+      const response = (value: unknown) => ({
+        exitCode: ChildProcessSpawner.ExitCode(0),
+        stdout: JSON.stringify(value),
+        stderr: "",
+        stdoutTruncated: false,
+        stderrTruncated: false,
+      });
+      const compare = yield* makeGuideProjections().pipe(
+        Effect.provideService(VcsProcess.VcsProcess, {
+          run: ({ args }) => {
+            assert.notInclude(args, "--trust");
+            if (args[0] === "explore") {
+              return Effect.succeed(response({ candidates }));
+            }
+            assert.deepStrictEqual(args.slice(0, 3), ["compare", "base..head", "-p"]);
+            assert.include(["schema", "a", "b", "c"], args[3]);
+            const file = args[args.indexOf("--png") + 1]!;
+            return fs.writeFile(file, Buffer.from(png, "base64")).pipe(
+              Effect.orDie,
+              Effect.as(
+                response({
+                  before: { extraction: { entities: [], relationships: [] } },
+                  after: {
+                    extraction: {
+                      entities: [{ id: "table:1", label: "products" }],
+                      relationships: [],
+                    },
+                  },
+                  comparison: {
+                    changes: [
+                      { collection: "entities", status: "added", before: [], after: ["table:1"] },
+                    ],
+                  },
+                }),
+              ),
+            );
+          },
+        }),
+      );
+      const files = ["schema.prisma", "a.prisma", "b.prisma", "c.prisma"];
+      assert.deepStrictEqual(yield* compare("checkout", "base", "head", files), {
+        status: "complete",
+        images: files.map((path) => ({
+          title: path === "schema.prisma" ? "Database" : path.replace(".prisma", ""),
+          paths: [path],
+          png,
+          width: 1,
+          height: 1,
+          changes: [{ id: "table:1", status: "added" as const, label: "products" }],
+        })),
+      });
+    }),
+  );
+
   it.effect.each([
     {
       name: "a head that is not a commit hash",
@@ -434,7 +564,7 @@ it.layer(layerBase, { excludeTestServices: true })("PullRequestReviewGuideServic
                 Effect.provideService(GitVcsDriver.GitVcsDriver, driver),
                 Effect.orDie,
                 Effect.flatMap((names) => Deferred.succeed(changed, names)),
-                Effect.as({ stops: [] }),
+                Effect.as(featureGuide),
               ),
           }),
         );
@@ -448,21 +578,13 @@ it.layer(layerBase, { excludeTestServices: true })("PullRequestReviewGuideServic
         const result = yield* service.get(reference);
         assert.strictEqual(result.guide?.headSha, repositories.headSha);
         assert.deepStrictEqual(result.guide?.stops[0]?.files, [{ path: "feature.txt" }]);
+        assert.deepStrictEqual(result.guide?.projections, { status: "unavailable", images: [] });
       }),
   );
 
-  it.effect("keeps excerpts despite the checkout's diff driver and a failing hook", () =>
+  it.effect("does not save a provider refusal as a tour of unplaced files", () =>
     Effect.gen(function* () {
       const repositories = yield* makeRepositories;
-      const fs = yield* FileSystem.FileSystem;
-      yield* fs.writeFileString(
-        `${repositories.workspace}/.git/info/attributes`,
-        "feature.txt diff=blank\n",
-      );
-      yield* git(repositories.workspace, ["config", "diff.blank.textconv", "true"]);
-      const hook = `${repositories.workspace}/.git/hooks/post-checkout`;
-      yield* fs.writeFileString(hook, "#!/bin/sh\nexit 1\n");
-      yield* fs.chmod(hook, 0o755);
       const stored = yield* Deferred.make<void>();
       const context = yield* Layer.build(
         makeLayer({
@@ -472,11 +594,11 @@ it.layer(layerBase, { excludeTestServices: true })("PullRequestReviewGuideServic
             Effect.succeed({
               stops: [
                 {
-                  title: "The feature",
-                  summary: "The change.",
+                  title: "Tour not built",
+                  summary: "Git access was denied",
                   attention: null,
-                  excerpts: [{ path: "feature.txt", side: "new", start: 1, end: 3, caption: "" }],
                   files: [],
+                  excerpts: [],
                   notes: [],
                   questions: [],
                 },
@@ -491,11 +613,84 @@ it.layer(layerBase, { excludeTestServices: true })("PullRequestReviewGuideServic
       const runs = yield* watchRuns;
       yield* runs.generate(service, reference);
       const result = yield* runs.settled(service, reference);
-      assert.notStrictEqual(result.run?._tag, "Failed", JSON.stringify(result.run));
-      assert.deepStrictEqual(result.guide?.stops[0]?.excerpts, [
-        { path: "feature.txt", side: "new", start: 1, end: 3, caption: "" },
-      ]);
+      assert.strictEqual(result.run?._tag, "Failed");
+      assert.isFalse(yield* Deferred.isDone(stored));
     }),
+  );
+
+  it.effect(
+    "provides the exact patch without shell access despite a diff driver and failing hook",
+    () =>
+      Effect.gen(function* () {
+        const repositories = yield* makeRepositories;
+        const fs = yield* FileSystem.FileSystem;
+        yield* fs.writeFileString(
+          `${repositories.workspace}/.git/info/attributes`,
+          "feature.txt diff=blank\n",
+        );
+        yield* git(repositories.workspace, ["config", "diff.blank.textconv", "true"]);
+        const hook = `${repositories.workspace}/.git/hooks/post-checkout`;
+        yield* fs.writeFileString(hook, "#!/bin/sh\nexit 1\n");
+        yield* fs.chmod(hook, 0o755);
+        const stored = yield* Deferred.make<void>();
+        const context = yield* Layer.build(
+          makeLayer({
+            ...repositories,
+            stored,
+            generate: (input) =>
+              Effect.gen(function* () {
+                const evidence = yield* fs.readFileString(input.diffPath);
+                assert.include(evidence, "diff --git a/feature.txt b/feature.txt");
+                assert.include(evidence, "+line 10");
+                assert.notInclude(evidence, "lower.txt");
+                return {
+                  stops: [
+                    {
+                      title: "The feature",
+                      flow: [
+                        { from: "Input", action: "updates", to: "Feature", path: "feature.txt" },
+                        {
+                          from: "Input",
+                          action: "updates",
+                          to: "Unrelated",
+                          path: "unrelated.txt",
+                        },
+                      ],
+                      summary: "The change.",
+                      attention: null,
+                      excerpts: [
+                        {
+                          path: "feature.txt",
+                          side: "new" as const,
+                          start: 1,
+                          end: 3,
+                          caption: "",
+                        },
+                      ],
+                      files: [],
+                      notes: [],
+                      questions: [],
+                    },
+                  ],
+                };
+              }).pipe(Effect.orDie),
+          }),
+        );
+        const service = Context.get(
+          context,
+          PullRequestReviewGuideService.PullRequestReviewGuideService,
+        );
+        const runs = yield* watchRuns;
+        yield* runs.generate(service, reference);
+        const result = yield* runs.settled(service, reference);
+        assert.notStrictEqual(result.run?._tag, "Failed", JSON.stringify(result.run));
+        assert.deepStrictEqual(result.guide?.stops[0]?.excerpts, [
+          { path: "feature.txt", side: "new", start: 1, end: 3, caption: "" },
+        ]);
+        assert.deepStrictEqual(result.guide?.stops[0]?.flow, [
+          { from: "Input", action: "updates", to: "Feature", path: "feature.txt" },
+        ]);
+      }),
   );
 
   it.effect("writes a guide for a pull request on a fork whose canonical key is its upstream", () =>
@@ -517,7 +712,7 @@ it.layer(layerBase, { excludeTestServices: true })("PullRequestReviewGuideServic
             origin: { canonicalKey: "github.com/acme/app", remoteUrl: repositories.remote },
           },
           locator: { source: "git-remote", remoteName: "upstream", remoteUrl: parent },
-          generate: () => Effect.succeed({ stops: [] }),
+          generate: () => Effect.succeed(featureGuide),
         }),
       );
       const service = Context.get(

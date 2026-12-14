@@ -8,6 +8,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 
@@ -39,8 +40,10 @@ import * as PullRequestService from "./PullRequestService.ts";
 import { ownPullRequestRepositories, pullRequestSyncKey } from "./pullRequestSyncKey.ts";
 import { reviewGuideInputFromPullRequest } from "./pullRequestReviewGuideInput.ts";
 import { normalizeReviewGuide, parseReviewGuideChange } from "./pullRequestReviewGuideNormalize.ts";
+import { makeGuideProjections } from "./reviewGuideProjections.ts";
 
 const COMMIT_HASH_PATTERN = /^[0-9a-f]{7,64}$/;
+const encodePath = Schema.encodeSync(Schema.fromJsonString(Schema.String));
 
 export class PullRequestReviewGuideService extends Context.Service<
   PullRequestReviewGuideService,
@@ -71,6 +74,7 @@ const make = Effect.gen(function* () {
   const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
   const textGeneration = yield* TextGeneration.TextGeneration;
   const git = yield* GitVcsDriver.GitVcsDriver;
+  const projectChange = yield* makeGuideProjections();
   const fileSystem = yield* FileSystem.FileSystem;
   const config = yield* ServerConfig.ServerConfig;
   const serviceScope = yield* Effect.scope;
@@ -330,7 +334,12 @@ const make = Effect.gen(function* () {
       cwd: path,
       args: ["merge-base", baseTip.commitSha, "HEAD"],
     });
-    return { path, baseCommit: mergeBase.stdout.trim(), stack: layers };
+    return {
+      path,
+      baseCommit: mergeBase.stdout.trim(),
+      headCommit: resolvedHead.commitSha,
+      stack: layers,
+    };
   });
 
   const readChange = Effect.fn("PullRequestReviewGuideService.readChange")(function* (
@@ -354,7 +363,18 @@ const make = Effect.gen(function* () {
           timeoutMs: 60_000,
           maxOutputBytes: 64 * 1024 * 1024,
         })
-        .pipe(Effect.map((result) => result.stdout));
+        .pipe(
+          Effect.flatMap((result) =>
+            result.stdoutTruncated
+              ? Effect.fail(
+                  new PullRequestOperationError({
+                    operation: "generateReviewGuide",
+                    detail: "The pull request diff exceeded the guide's size limit.",
+                  }),
+                )
+              : Effect.succeed(result.stdout),
+          ),
+        );
     const [nameOnly, patch] = yield* Effect.all(
       [
         diff(["--name-only", "-z"]),
@@ -362,7 +382,18 @@ const make = Effect.gen(function* () {
       ],
       { concurrency: "unbounded" },
     );
-    return parseReviewGuideChange(nameOnly, patch);
+    const change = parseReviewGuideChange(nameOnly, patch);
+    // The agent can read the scratch checkout even when its shell cannot run Git.
+    const diffPath = yield* fileSystem.makeTempFileScoped({
+      directory: cwd,
+      prefix: "t3-review-",
+      suffix: ".diff",
+    });
+    yield* fileSystem.writeFileString(
+      diffPath,
+      `[\n${change.files.map((path) => encodePath(path)).join(",\n")}\n]\n\n${patch}`,
+    );
+    return { change, diffPath };
   });
 
   const write = Effect.fn("PullRequestReviewGuideService.write")(function* (
@@ -390,7 +421,7 @@ const make = Effect.gen(function* () {
       providers,
       input.projectId,
     );
-    const { generated, change } = yield* checkoutHead(
+    const { generated, change, projections } = yield* checkoutHead(
       workspaceRoot,
       locator,
       detail,
@@ -399,29 +430,47 @@ const make = Effect.gen(function* () {
       runId,
     ).pipe(
       Effect.flatMap((checkout) =>
-        Effect.all(
-          {
-            generated: textGeneration.generateReviewGuide({
-              ...reviewGuideInputFromPullRequest(detail, activity, checkout.baseCommit),
-              cwd: checkout.path,
-              projectCwd: workspaceRoot,
-              modelSelection,
-              projectId: input.projectId,
-              instructions: projectSettings.reviewGuideInstructions,
-              stack: checkout.stack,
-            }),
-            change: readChange(checkout.path, checkout.baseCommit),
-          },
-          { concurrency: "unbounded" },
-        ),
+        Effect.gen(function* () {
+          const { change, diffPath } = yield* readChange(checkout.path, checkout.baseCommit);
+          return yield* Effect.all(
+            {
+              change: Effect.succeed(change),
+              generated: textGeneration.generateReviewGuide({
+                ...reviewGuideInputFromPullRequest(detail, activity, checkout.baseCommit, diffPath),
+                cwd: checkout.path,
+                projectCwd: workspaceRoot,
+                modelSelection,
+                projectId: input.projectId,
+                instructions: projectSettings.reviewGuideInstructions,
+                stack: checkout.stack,
+              }),
+              projections: projectChange(
+                checkout.path,
+                checkout.baseCommit,
+                checkout.headCommit,
+                change.files,
+              ),
+            },
+            { concurrency: "unbounded" },
+          );
+        }),
       ),
       Effect.scoped,
     );
+    const normalized = normalizeReviewGuide(generated, change);
+    if (change.files.length && !normalized.stops.length) {
+      return yield* new PullRequestOperationError({
+        operation: "generateReviewGuide",
+        detail:
+          "The guide model did not reference any changed files. Check that it can read the checkout and retry.",
+      });
+    }
     const guide: PullRequestReviewGuide = {
       headSha,
       generatedAt: yield* nowIso,
       modelSelection,
-      ...normalizeReviewGuide(generated, change),
+      ...normalized,
+      projections,
     };
     yield* ownership.withPermits(1)(
       Effect.gen(function* () {

@@ -29,6 +29,7 @@ import * as Base64Url from "effect/encoding/Base64Url";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
+import * as Struct from "effect/Struct";
 
 import * as GitManager from "../../../git/GitManager.ts";
 import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
@@ -1194,7 +1195,7 @@ const make = Effect.gen(function* () {
           repository: entry.target.repository,
           number: entry.target.number,
           url: entry.target.url,
-          guide: result.guide,
+          guide: result.guide === null ? null : Struct.omit(result.guide, ["projections"]),
           run: result.run,
           currentHeadSha: result.currentHeadSha,
           stale:

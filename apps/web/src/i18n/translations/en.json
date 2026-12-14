@@ -14630,6 +14630,9 @@
   "2039a182936c952f": "Written before the latest push.",
   "89fe22755a8eca0f": "Could not rewrite this guide. Check the review guide model in Settings → Source control.",
   "d951ede18d88ab8c": "Rewrite",
+  "2fa91fb3ada44fbd": "Guide",
+  "21f01eabc7b5096e": "Review tour",
+  "fbd56c3a14be40ea": "Projections",
   "7adad5c4beaec7e8": ["Could not put ", ["names"], " on"],
   "105c3b2b04dec440": ["Could not take ", ["names"], " off"],
   "afc6809ede6abcbb": "The host refused it. Check that you have triage access on this repository.",
@@ -23138,7 +23141,11 @@
     ]
   ],
   "00e01016036ec853": "Notes on this stop",
-  "21f01eabc7b5096e": "Review tour",
+  "51be5c8876b9b110": "The TypeScript API diagram is unavailable. The guide compares export names without resolving types.",
+  "066217798e6896ad": "Agent",
+  "6cd541ede6a4f5ba": "Install the Projections CLI on the T3 Code server, then rewrite the guide.",
+  "8b9eb24ae09f45b8": "Some diagrams could not be generated. Check the server logs and rewrite the guide.",
+  "ae5a0cd3c4568202": "No supported projections changed in this pull request.",
   "16d94435a8c5fa70": [
     [
       "total",

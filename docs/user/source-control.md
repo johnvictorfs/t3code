@@ -39,6 +39,7 @@ A turn's diff shows only that turn's own edits, commits, and conflict fixes—ex
 
 - **Create**: Commit, push, and open PRs from a thread's Git actions. Configure AI-generated commit/PR writing style in **Settings → Source control & issues → Commits & pull requests** (**Repository conventions** or **Custom instructions**).
 - **Review**: Open **Pull requests** to inspect diffs, comments, checks, commits, and request reviewers. Draft line comments stay local until submitted. If new commits are pushed while you review, click **Load new commits** before merging or submitting.
+- **Sections**: On web and desktop, select a section heading to collapse or expand it. T3 Code remembers each section's state on this device.
 - **Saved views**: Save and update filter/sort setups under **Views → Save current view** (stored per device).
 - **Mark files viewed**: Check off files in the **Code** tab to collapse them (reopens as **Changed** on new pushes). Syncs natively with GitHub; stored on your T3 Code server for other hosts.
 - **Mobile**: Open **Pull requests** across environments (cached lists, details, guides, and diffs stay readable offline). Tap **Work on PR** to start a worktree thread on the PR's branch.
@@ -54,6 +55,9 @@ Turn on **Settings → Source control & issues → Review guides** to add a **Gu
 
 - Customize emphasis/ordering via **Review guide instructions** in **Settings → Source control & issues** (project-overridable).
 - On web, select lines in any stop to add review comments or ask an agent about that stop.
+- On web and desktop, open **Guide → Projections** to see the guide agent's flow diagrams and the changed files grouped by stop. The server compares JavaScript and TypeScript export names directly from both revisions. This comparison does not resolve types or follow re-exports.
+- For additional structural diagrams, install the [GitHub Next Projections CLI](https://github.com/githubnext/projections/blob/main/docs/agents/install.md) and Chrome, Chromium, or Edge on the T3 Code server. The guide tries matching file projections, workspace dependencies and the TypeScript public API. It does not install PR dependencies or run extractors that require repository trust. If the compiler cannot resolve the project, the source export comparison still works.
+- Select a diagram to zoom and drag it in the image viewer. Press Escape to return to the guide. Select a file path to open it in Code. New guides show up to 100 changes as selectable text above each diagram. Choose **Rewrite guide** to add the text to an older guide.
 - Agents can also generate guides for multiple PRs when asked. Choose **Rewrite guide** from the PR's **⋯** menu after new pushes.
 
 ### Pull request sharing across environments
