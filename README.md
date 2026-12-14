@@ -8,6 +8,8 @@
 
 <p align="center">The open-source control plane for coding agents.</p>
 
+**Fork note:** [`fork-main`](https://github.com/johnvictorfs/t3code/tree/fork-main) is the working branch for this fork. Start new work there, not on `main`.
+
 <p align="center">
   <a href="https://t3.codes/download"><strong>Download</strong></a> ·
   <a href="https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824">iOS</a> ·
