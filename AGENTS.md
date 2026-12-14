@@ -1,5 +1,9 @@
 # T3 Code
 
+## Working branch for this fork
+
+Use `fork-main` for work in this fork. In this checkout, `fork` points to `johnvictorfs/t3code` and `origin` points upstream. When asked to push to the fork, use `git push fork fork-main`.
+
 T3 Code is a minimal GUI for coding agents. A Node WebSocket server wraps provider CLIs and agents (Codex, Claude Code, Cursor, Grok, OpenCode, Antigravity, Kiro, Pi, Muse Code, fx) and serves web, desktop, and mobile clients.
 
 You can think of T3 Code as an open source "bring-your-own-subscription" alternative to apps like Claude Desktop, Codex App, Cursor Glass and Conductor.
