@@ -17,6 +17,7 @@ import { msg, T, useGT, useMessages } from "gt-react";
 import {
   useScopedSettings,
   useScopedSettingsMixed,
+  useUpdateProjectionRepositories,
   useUpdateScopedSettings,
 } from "./useScopedSettings";
 import { useScopedModelDisabledReason } from "./useScopedModelAvailability";
@@ -29,6 +30,7 @@ import {
   selectsPlanAgent,
 } from "../../modelSelection";
 import { useEnvironmentProvidersIgnoringCheckedAt } from "../../state/environments";
+import { useProjects } from "../../state/entities";
 import { EMPTY_SERVER_PROVIDERS } from "../../state/server";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import { TraitsPicker } from "../chat/TraitsPicker";
@@ -67,6 +69,58 @@ const MODE_OPTIONS: Record<SourceControlWritingStyleMode, { label: string; descr
       ),
     },
   };
+
+function ProjectionRepositories() {
+  const gt = useGT();
+  const setting = useSearchableSetting();
+  const projects = useProjects();
+  const { targets } = useSettingsScope();
+  const update = useUpdateProjectionRepositories();
+  const choices = targets.flatMap(({ environmentId, label, settings }) => {
+    const selected = settings.projectionPrebuildRepositories;
+    const keys = new Set(selected);
+    for (const project of projects) {
+      if (project.environmentId === environmentId && project.repositoryIdentity) {
+        keys.add(project.repositoryIdentity.canonicalKey);
+      }
+    }
+    return [...keys].sort().map((key) => ({
+      environmentId,
+      key,
+      enabled: selected.includes(key),
+      name: targets.length > 1 ? `${label} · ${key}` : key,
+    }));
+  });
+  return (
+    <SettingsRow
+      serverScoped
+      settingKeys={["projectionPrebuildRepositories"]}
+      {...setting("prebuild-projections")}
+      description={gt`Every five minutes, check selected repositories for open, non-draft pull requests. Build diagrams and interactive views in the background without running an agent.`}
+    >
+      <div className="max-h-64 overflow-y-auto pb-2">
+        {choices.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            <T>Add a repository as a project to prebuild projections.</T>
+          </p>
+        ) : null}
+        {choices.map(({ environmentId, key, name, enabled }) => (
+          <label
+            key={`${environmentId}:${key}`}
+            className="flex min-h-9 items-center justify-between gap-3 text-sm"
+          >
+            <span className="min-w-0 break-all">{name}</span>
+            <Switch
+              aria-label={name}
+              checked={enabled}
+              onCheckedChange={(value) => update(environmentId, key, Boolean(value))}
+            />
+          </label>
+        ))}
+      </div>
+    </SettingsRow>
+  );
+}
 
 export function SourceControlWritingSettingsSection() {
   const messages = useMessages();
@@ -332,6 +386,56 @@ export function SourceControlWritingSettingsSection() {
           </div>
         ) : null}
       </SettingsRow>
+
+      <ProjectionRepositories />
+      <SettingsRow
+        serverScoped
+        settingKeys={["projectionPauseOnBattery"]}
+        title={gt`Pause projection builds on battery`}
+      >
+        <Switch
+          aria-label={gt`Pause projection builds on battery`}
+          checked={settings.projectionPauseOnBattery}
+          onCheckedChange={(value) => updateSettings({ projectionPauseOnBattery: Boolean(value) })}
+        />
+      </SettingsRow>
+      {(
+        [
+          ["projectionConcurrency", gt`Concurrent background builds`, [1, 2]],
+          [
+            "projectionCacheMiB",
+            gt`Projection cache size (MiB)`,
+            [16, 64, 128, 256, 512, 1024, 2048, 4096],
+          ],
+          [
+            "projectionRetentionHours",
+            gt`Keep projections (hours)`,
+            [1, 6, 12, 24, 48, 72, 168, 336, 720],
+          ],
+        ] as const
+      ).map(([key, label, values]) => (
+        <SettingsRow key={key} serverScoped settingKeys={[key]} title={label}>
+          <Select
+            value={String(settings[key])}
+            onValueChange={(value) => {
+              if (value) {
+                updateSettings({ [key]: Number(value) });
+              }
+            }}
+          >
+            <SelectTrigger aria-label={label} className="w-28">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectPopup>
+              {values.map((value) => (
+                <SelectItem key={value} value={String(value)}>
+                  {value}
+                </SelectItem>
+              ))}
+            </SelectPopup>
+          </Select>
+        </SettingsRow>
+      ))}
 
       <SettingsRow
         serverScoped

@@ -103,6 +103,7 @@ import { pullRequestGroups, pullRequestListEntryId } from "./pullRequestListGrou
 import { PullRequestListEmptyState } from "./PullRequestListEmptyState";
 import { PullRequestListGhost } from "./PullRequestGhosts";
 import { type PullRequestRowTarget } from "./PullRequestRow";
+import { ProjectionActivity, type ProjectionView } from "./ProjectionActivity";
 import { PullRequestsUnavailableState } from "./PullRequestsUnavailableState";
 import { RightPanelTabs, type RightPanelTabsHandle } from "../RightPanelTabs";
 import { isCommandPaletteOpen } from "~/commandPaletteBus";
@@ -1365,7 +1366,8 @@ export function PullRequestsPage() {
     shownCount === 0 &&
     typedQuery.length === 0 &&
     (!querySettled || (showingCarried && listQuery.isPending));
-  const listBody = (
+  const [projectionView, setProjectionView] = useState<ProjectionView>("list");
+  const normalList = (
     <>
       {!capabilityKnown ? (
         <PullRequestListGhost rows={7} caption={gt`Loading pull requests…`} />
@@ -1544,6 +1546,39 @@ export function PullRequestsPage() {
         updateListScope(environmentId === undefined ? { projectId } : { projectId, environmentId })
       }
     />
+  );
+  const listBody = (
+    <>
+      <div className="flex h-9 shrink-0 items-center gap-1 overflow-x-auto px-2">
+        {(
+          [
+            ["list", gt`Pull requests`],
+            ["inbox", gt`Review inbox`],
+            ["activity", gt`Projection activity`],
+          ] as const
+        ).map(([value, label]) => (
+          <Button
+            key={value}
+            size="xs"
+            variant={projectionView === value ? "outline" : "ghost"}
+            aria-pressed={projectionView === value}
+            onClick={() => setProjectionView(value)}
+          >
+            {label}
+          </Button>
+        ))}
+      </div>
+      {capableEnvironments.map(({ environmentId, label }) => (
+        <ProjectionActivity
+          key={environmentId}
+          environmentId={environmentId}
+          label={label}
+          view={projectionView}
+          onSelect={selectEntry}
+        />
+      ))}
+      {projectionView === "list" ? normalList : null}
+    </>
   );
   const columnProps = {
     refreshing,

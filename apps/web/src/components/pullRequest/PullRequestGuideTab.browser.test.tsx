@@ -45,7 +45,6 @@ const threeStopGuide: PullRequestReviewGuide = {
     images: [
       {
         title: "Prisma schema",
-        changes: [{ id: "table:1", status: "added", label: "products" }],
         paths: ["schema.prisma"],
         png: diagram.toDataURL().split(",")[1]!,
         width: diagram.width,
@@ -117,22 +116,57 @@ it("steps with J and K beside a chat, also after a stop button or while the chat
   } satisfies ReturnType<typeof useReviewGuideWriter>;
   const composerKeys: string[] = [];
   const open = vi.fn();
+  const compare = vi.fn();
 
-  const tree = (maximizedAway: boolean) => (
+  const tree = (maximizedAway: boolean, loading = false) => (
     <>
       <ChatBeside composerKeys={composerKeys} maximizedAway={maximizedAway} />
       <PullRequestGuideTab
+        onCompareSinceReview={compare}
         guidesEnabled
         headSha="head"
         baseBranch="main"
         projectionQuery={{
-          data: {
-            ...threeStopGuide.projections!,
-            files: ["index.ts", "schema.prisma"],
-            viewers: [{ id: "schema", title: "Prisma schema" }],
-          },
+          data: loading
+            ? {
+                status: "loading",
+                images: [],
+                files: ["index.ts"],
+                progress: { stage: "render", title: "Database", index: 1, total: 2 },
+              }
+            : {
+                ...threeStopGuide.projections!,
+                impact: [{ workspace: "core", direct: ["api"], indirect: ["portal"] }],
+                images: [
+                  ...threeStopGuide.projections!.images,
+                  {
+                    ...threeStopGuide.projections!.images[0]!,
+                    projection: "api",
+                    title: "API",
+                    paths: ["api.ts"],
+                    compatibility: { breaking: 1, unknown: 0, compatible: 0, additive: 0 },
+                    changes: [
+                      {
+                        id: "read",
+                        entity: true,
+                        previous: "read(id: number): User",
+                        label: "read(id: string): User",
+                        status: "modified",
+                        compatibility: { level: "breaking", reason: "Parameter type changed." },
+                      },
+                    ],
+                  },
+                ],
+                files: ["index.ts", "schema.prisma", "api.ts"],
+                typescriptApiUnavailable: true,
+                exports: [
+                  ...threeStopGuide.projections!.exports!,
+                  { path: "api.ts", removed: ["read(id: number)"], added: ["read(id: string)"] },
+                ],
+                viewers: [{ id: "schema", title: "Prisma schema" }],
+              },
           error: null,
-          isPending: false,
+          isPending: loading,
           refresh: () => {},
         }}
         environmentId={EnvironmentId.make("environment")}
@@ -158,9 +192,23 @@ it("steps with J and K beside a chat, also after a stop button or while the chat
     canWrite: true,
     write,
   });
-  await using screen = await render(tree(true));
+  await using screen = await render(tree(true, true));
+  await expect.element(screen.getByRole("status")).toHaveTextContent("Rendering Database (1 / 2)");
+  await expect.element(screen.getByRole("button", { name: "Open index.ts in Code" })).toBeVisible();
+  await screen.rerender(tree(true));
   await expect.element(screen.getByText("Interactive")).toBeVisible();
+  expect(screen.getByText("Breaking: 1").elements()).toHaveLength(2);
+  await expect.element(screen.getByText(/Parameter type changed/)).toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: "Focused diagram: read(id: string): User" }))
+    .toBeVisible();
+  await userEvent.click(screen.getByText(/Potential impact/));
+  await expect.element(screen.getByText("portal", { exact: true })).toBeVisible();
+  await userEvent.click(screen.getByText("Since my last review"));
+  expect(compare).toHaveBeenCalledOnce();
   await expect.element(screen.getByText("+ calculateTotal")).toBeVisible();
+  await expect.element(screen.getByText("− read(id: number)", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("+ read(id: string)", { exact: true })).toBeVisible();
   await expect.element(screen.getByRole("img", { name: "Prisma schema" })).toBeVisible();
   expect(write).not.toHaveBeenCalled();
   await userEvent.click(screen.getByText("Write guide"));
@@ -181,10 +229,12 @@ it("steps with J and K beside a chat, also after a stop button or while the chat
   await expect.element(screen.getByText("+ calculateTotal")).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Open index.ts in Code" }).first());
   expect(open).toHaveBeenCalledWith("index.ts");
-  await expect.element(screen.getByText("products")).toBeVisible();
   await expect.element(screen.getByRole("img", { name: "Prisma schema" })).toBeVisible();
-  await userEvent.click(screen.getByRole("img", { name: "Prisma schema" }));
-  const viewport = page.getByRole("region", { name: "Prisma schema, zoomable image" });
+  await expect.element(screen.getByRole("img", { name: "API" })).not.toBeInTheDocument();
+  await expect.element(screen.getByText("− read(id: number): User")).toBeVisible();
+  await expect.element(screen.getByText("read(id: string): User")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Diagram", exact: true }));
+  const viewport = page.getByRole("region", { name: "API, zoomable image" });
   await expect.element(viewport).toBeVisible();
   await userEvent.click(viewport);
   await expect.poll(() => viewport.element().scrollLeft).toBeGreaterThan(0);

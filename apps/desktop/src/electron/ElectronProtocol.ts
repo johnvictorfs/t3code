@@ -94,7 +94,8 @@ function makeDesktopContentSecurityPolicy(input: DesktopProtocolRegistrationInpu
     `media-src 'self' ${input.scheme}: blob: http: https:`,
     "style-src 'self' 'unsafe-inline'",
     `font-src 'self' ${input.scheme}: data:`,
-    "worker-src 'self' blob:",
+    // The sandboxed Projections Inspector inherits this policy and embeds its worker as a data URL.
+    "worker-src 'self' blob: data:",
     "frame-src 'self' blob: http: https:",
     "object-src 'self' blob: http: https:",
     "form-action 'self'",

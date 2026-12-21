@@ -148,6 +148,29 @@ function useRunScopedPlan() {
   };
 }
 
+export function useUpdateProjectionRepositories() {
+  const { scope, environments, deviceOnly } = useSettingsScope();
+  const run = useRunScopedPlan();
+  return (id: EnvironmentId, repository: string, enabled: boolean) =>
+    run(environments, (current) => {
+      const selected = current.filter((entry) => entry.environmentId === id);
+      const keys = new Set(selected[0]?.serverConfig?.settings.projectionPrebuildRepositories);
+      if (enabled) {
+        keys.add(repository);
+      } else {
+        keys.delete(repository);
+      }
+      return planScopedSettingsPatch(
+        scope,
+        selected,
+        {
+          projectionPrebuildRepositories: [...keys].sort(),
+        },
+        { deviceOnly },
+      );
+    });
+}
+
 export function useUpdateScopedSettings() {
   const m = useMessages();
   const { scope, environments, deviceOnly, targets, target } = useSettingsScope();

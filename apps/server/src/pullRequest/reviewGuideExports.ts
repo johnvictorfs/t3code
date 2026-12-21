@@ -1,11 +1,28 @@
+import * as NodeModule from "node:module";
+
 import * as Effect from "effect/Effect";
 import type * as TS from "typescript";
 
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 
-function exportedNames(ts: typeof TS, path: string, source: string) {
+export const requireCompiler = NodeModule.createRequire(import.meta.url);
+
+function declaredExports(ts: typeof TS, path: string, source: string) {
   const names = new Set<string>();
   const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest);
+  const typescript = /\.[cm]?tsx?$/i.test(path);
+  const printer = ts.createPrinter({ removeComments: true, omitTrailingSemicolon: true });
+  const print = (node: TS.Node) => printer.printNode(ts.EmitHint.Unspecified, node, file).trim();
+  const annotation = (type: TS.TypeNode | undefined) => (type ? `: ${print(type)}` : "");
+  const signature = (name: string, fn: TS.SignatureDeclaration) => {
+    const generics = fn.typeParameters?.map(print).join(", ");
+    const parameters = fn.parameters.map((param) => {
+      const rest = param.dotDotDotToken ? "..." : "";
+      const optional = param.questionToken || param.initializer ? "?" : "";
+      return `${rest}${print(param.name)}${optional}${annotation(param.type)}`;
+    });
+    return `${name}${generics ? `<${generics}>` : ""}(${parameters.join(", ")})${annotation(fn.type)}`;
+  };
   for (const statement of file.statements) {
     if (ts.isExportDeclaration(statement)) {
       const clause = statement.exportClause;
@@ -28,12 +45,34 @@ function exportedNames(ts: typeof TS, path: string, source: string) {
     if (!modifiers?.some((item) => item.kind === ts.SyntaxKind.ExportKeyword)) {
       continue;
     }
-    if (modifiers.some((item) => item.kind === ts.SyntaxKind.DefaultKeyword)) {
+    const isDefault = modifiers.some((item) => item.kind === ts.SyntaxKind.DefaultKeyword);
+    if (typescript && ts.isFunctionDeclaration(statement)) {
+      names.add(
+        signature(isDefault || !statement.name ? "default" : statement.name.text, statement),
+      );
+    } else if (
+      typescript &&
+      (ts.isTypeAliasDeclaration(statement) || ts.isInterfaceDeclaration(statement))
+    ) {
+      names.add(print(statement).replace(/^export /, ""));
+    } else if (isDefault) {
       names.add("default");
     } else if (ts.isVariableStatement(statement)) {
       for (const declaration of statement.declarationList.declarations) {
-        if (ts.isIdentifier(declaration.name)) {
-          names.add(declaration.name.text);
+        if (!ts.isIdentifier(declaration.name)) {
+          continue;
+        }
+        const { name, initializer, type } = declaration;
+        if (typescript && type) {
+          names.add(name.text + annotation(type));
+        } else if (
+          typescript &&
+          initializer &&
+          (ts.isArrowFunction(initializer) || ts.isFunctionExpression(initializer))
+        ) {
+          names.add(signature(name.text, initializer));
+        } else {
+          names.add(name.text);
         }
       }
     } else if (ts.isDeclarationStatement(statement) && statement.name) {
@@ -69,7 +108,7 @@ export const compareGuideExports = Effect.fn("ReviewGuideProjections.exports")(f
       if (result.stdoutTruncated || result.stdoutInvalidUtf8) {
         throw new Error("Incomplete export comparison");
       }
-      const ts = await import("typescript");
+      const ts = requireCompiler("typescript") as typeof TS;
       const data = Buffer.from(result.stdout);
       let offset = 0;
       const read = (path: string, revision: string) => {
@@ -85,7 +124,7 @@ export const compareGuideExports = Effect.fn("ReviewGuideProjections.exports")(f
         }
         const size = Number(header[1]);
         offset = end + size + 2;
-        return exportedNames(ts, path, data.toString("utf8", end + 1, offset - 1));
+        return declaredExports(ts, path, data.toString("utf8", end + 1, offset - 1));
       };
       return paths.flatMap((path) => {
         const before = read(path, base);

@@ -16,6 +16,8 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import type { RepositoryIdentity } from "@t3tools/contracts/environment";
 import {
   PullRequestOperationError,
+  lastViewerReview,
+  type ProjectionDashboard,
   type PullRequestDetail,
   type PullRequestProjectionsInput,
   type PullRequestRef,
@@ -42,12 +44,15 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import { resolveWorktreesDirectory } from "../worktreesDirectory.ts";
+import * as CheckoutCloner from "../vcs/CheckoutCloner.ts";
 import { PATCH_RENDER_PREFIX_ARGS } from "../vcs/GitVcsDriverCore.ts";
 import * as PullRequestService from "./PullRequestService.ts";
 import { ownPullRequestRepositories, pullRequestSyncKey } from "./pullRequestSyncKey.ts";
 import { reviewGuideInputFromPullRequest } from "./pullRequestReviewGuideInput.ts";
 import { normalizeReviewGuide, parseReviewGuideChange } from "./pullRequestReviewGuideNormalize.ts";
 import { makeGuideProjections } from "./reviewGuideProjections.ts";
+import { makeProjectionCache } from "./projectionCache.ts";
+import { startProjectionPrebuild } from "./projectionPrebuild.ts";
 
 const COMMIT_HASH_PATTERN = /^[0-9a-f]{7,64}$/;
 const encodePath = Schema.encodeSync(Schema.fromJsonString(Schema.String));
@@ -70,8 +75,14 @@ const commitBeforeLanding = (revList: string, baseTip: string) => {
 export class PullRequestReviewGuideService extends Context.Service<
   PullRequestReviewGuideService,
   {
+    readonly dashboard: Effect.Effect<ProjectionDashboard>;
+    readonly retryProjection: (
+      input: PullRequestRef,
+    ) => Effect.Effect<{}, PullRequestOperationError>;
     readonly projections: (
       input: PullRequestProjectionsInput,
+      publish: (snapshot: ReviewGuideProjections) => Effect.Effect<void>,
+      track?: (file: string) => void,
     ) => Effect.Effect<ReviewGuideProjections, PullRequestService.PullRequestError>;
     readonly get: (
       input: PullRequestRef,
@@ -86,6 +97,9 @@ export class PullRequestReviewGuideService extends Context.Service<
 >()("t3/pullRequest/PullRequestReviewGuideService") {}
 
 const keyString = (key: ThreadPullRequestKey) => `${key.host}/${key.repository}#${key.number}`;
+const encodeProjectionKey = Schema.encodeEffect(
+  Schema.fromJsonString(Schema.Array(Schema.NullOr(Schema.String))),
+);
 
 const nowIso = Clock.currentTimeMillis.pipe(
   Effect.map((millis) => DateTime.formatIso(DateTime.makeUnsafe(millis))),
@@ -103,6 +117,7 @@ const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const paths = yield* Path.Path;
   const config = yield* ServerConfig.ServerConfig;
+  const cachedProjection = yield* makeProjectionCache(config.providerStatusCacheDir);
   const serviceScope = yield* Effect.scope;
   const random = yield* SecureRandom.SecureRandom;
   const runs = yield* Ref.make<ReadonlyMap<string, PullRequestReviewGuideRun>>(new Map());
@@ -178,6 +193,7 @@ const make = Effect.gen(function* () {
     stack: PullRequestStack | null,
     runId: string,
     worktreesDirectory: string,
+    operation: "projections" | "generateReviewGuide",
   ) {
     const checkoutParent = resolveWorktreesDirectory(
       worktreesDirectory,
@@ -236,7 +252,17 @@ const make = Effect.gen(function* () {
       git.execute({
         operation: "PullRequestReviewGuideService.fetch",
         cwd: workspaceRoot,
-        args: ["fetch", "--quiet", "--no-tags", "--", remote, ...args],
+        // A named remote otherwise updates its tracking refs too, racing other PRs and git pull.
+        args: [
+          "fetch",
+          "--quiet",
+          "--no-tags",
+          "--no-write-fetch-head",
+          "--refmap=",
+          "--",
+          remote,
+          ...args,
+        ],
         timeoutMs: 5 * 60_000,
       });
     // Reject invalid branch names and refspec operators before fetching host-provided names.
@@ -268,7 +294,20 @@ const make = Effect.gen(function* () {
         })
         .pipe(Effect.ignore({ log: true })),
     );
-    yield* fetch([`+refs/heads/${detail.baseBranch}:${baseRef}`]);
+    yield* fetch([`+refs/heads/${detail.baseBranch}:${baseRef}`]).pipe(
+      Effect.retry({
+        times: 1,
+        while: (error) => error.exitCode !== undefined && error.reason === undefined,
+      }),
+      Effect.mapError(
+        (error) =>
+          new PullRequestOperationError({
+            operation,
+            detail: `Git could not fetch the base branch ${detail.baseBranch} from ${remote}. ${error.detail}`,
+            cause: error,
+          }),
+      ),
+    );
     const baseTip = yield* git.resolveCommit({ cwd: workspaceRoot, revision: baseRef });
     const fetchHead = Effect.fn("PullRequestReviewGuideService.fetchHead")(function* (
       number: number,
@@ -457,7 +496,12 @@ const make = Effect.gen(function* () {
   const projections: PullRequestReviewGuideService["Service"]["projections"] = Effect.fn(
     "PullRequestReviewGuideService.projections",
   )(
-    function* ({ headSha, baseBranch, viewerId, ...input }: PullRequestProjectionsInput) {
+    function* (
+      { headSha, baseBranch, viewerId, focus, sinceReview, ...input }: PullRequestProjectionsInput,
+      publish: (snapshot: ReviewGuideProjections) => Effect.Effect<void>,
+      track?: (file: string) => void,
+    ) {
+      yield* publish({ status: "loading", images: [], progress: { stage: "checkout" } });
       const { key, workspaceRoot, identity } = yield* keyFor(input);
       const locator = yield* requireOwnRepository(key, identity);
       const detail = yield* pullRequests.detail(input);
@@ -474,18 +518,98 @@ const make = Effect.gen(function* () {
         headSha,
         null,
         yield* random.uuidV4(),
+        (yield* serverSettings.getSettings.pipe(
+          Effect.mapError(
+            (cause) =>
+              new PullRequestOperationError({
+                operation: "projections",
+                detail: "Could not read the server settings.",
+                cause,
+              }),
+          ),
+        )).worktreesDirectory,
+        "projections",
       );
-      const names = yield* changedPaths(checkout.path, checkout.baseCommit);
-      const { files } = parseReviewGuideChange(names, "");
-      const result = yield* projectChange(
-        checkout.path,
-        checkout.baseCommit,
+      if (sinceReview) {
+        const activity = yield* pullRequests.activity(input);
+        const review = lastViewerReview(activity, detail.viewer);
+        if (review?.reviewCommit !== sinceReview) {
+          return yield* new PullRequestOperationError({
+            operation: "projections",
+            detail: "The latest review changed. Refresh the pull request.",
+          });
+        }
+        const ancestor = yield* git
+          .execute({
+            operation: "PullRequestReviewGuideService.reviewAncestor",
+            cwd: checkout.path,
+            args: ["merge-base", sinceReview, "HEAD"],
+          })
+          .pipe(Effect.option);
+        if (Option.isNone(ancestor) || ancestor.value.stdout.trim() !== sinceReview) {
+          return yield* new PullRequestOperationError({
+            operation: "projections",
+            detail:
+              "The reviewed commit is no longer in this branch's history. Select the full comparison.",
+          });
+        }
+      }
+      const baseCommit = sinceReview ?? checkout.baseCommit;
+      const projectKey = yield* encodeProjectionKey([
+        input.projectId,
+        key.host,
+        key.repository,
+        input.expectedAccountId ?? null,
+      ]);
+      const definitions = yield* projectChange.definitions(checkout.path);
+      const cacheKey = yield* encodeProjectionKey([
+        "v9",
+        input.projectId,
+        keyString(key),
+        input.expectedAccountId ?? null,
+        baseBranch,
+        baseCommit,
         checkout.headCommit,
-        files,
-        viewerId,
+        viewerId ?? null,
+        focus?.projection ?? null,
+        focus?.entity ?? null,
+        definitions,
+      ]);
+      const names = yield* changedPaths(checkout.path, baseCommit);
+      const { files } = parseReviewGuideChange(names, "");
+      const result = yield* cachedProjection(
+        cacheKey,
+        publish({ status: "loading", images: [], files, progress: { stage: "discover" } }).pipe(
+          Effect.andThen(
+            projectChange(
+              checkout.path,
+              baseCommit,
+              checkout.headCommit,
+              files,
+              viewerId,
+              (progress) => publish({ status: "loading", images: [], files, progress }),
+              { cache: cachedProjection, projectKey },
+              focus,
+              definitions,
+            ),
+          ),
+        ),
+        track,
       );
+      if (focus && !result.images.length) {
+        return yield* new PullRequestOperationError({
+          operation: "projections",
+          detail: "Could not focus the diagram on this item. Refresh the comparison and retry.",
+        });
+      }
       if (viewerId !== undefined) {
-        if (!("html" in result) || !result.html) {
+        if (result.status === "timeout") {
+          return yield* new PullRequestOperationError({
+            operation: "projections",
+            detail: "The interactive comparison timed out. Retry the comparison.",
+          });
+        }
+        if (!result.html) {
           return yield* new PullRequestOperationError({
             operation: "projections",
             detail:
@@ -573,6 +697,7 @@ const make = Effect.gen(function* () {
       stack,
       runId,
       settings.worktreesDirectory,
+      "generateReviewGuide",
     ).pipe(
       Effect.flatMap((checkout) =>
         Effect.gen(function* () {
@@ -717,7 +842,16 @@ const make = Effect.gen(function* () {
     return { guide: stored, run: running, currentHeadSha, started: true };
   });
 
-  return PullRequestReviewGuideService.of({ get, generate, projections });
+  const worker = yield* startProjectionPrebuild(
+    serverSettings,
+    projects,
+    pullRequests,
+    projections,
+    cachedProjection,
+  );
+  return PullRequestReviewGuideService.of({ get, generate, projections, ...worker });
 });
 
-export const layer = Layer.effect(PullRequestReviewGuideService, make);
+export const layer = Layer.effect(PullRequestReviewGuideService, make).pipe(
+  Layer.provide(CheckoutCloner.layer),
+);

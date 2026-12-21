@@ -836,7 +836,11 @@ interface RemarkFields {
 function toComments(raw: {
   readonly comments: ReadonlyArray<RemarkFields & { readonly createdAt: string }>;
   readonly reviews: ReadonlyArray<
-    RemarkFields & { readonly state: string; readonly submittedAt: string | null }
+    RemarkFields & {
+      readonly state: string;
+      readonly submittedAt: string | null;
+      readonly commit?: { readonly oid: string } | null;
+    }
   >;
 }): ReadonlyArray<PullRequestComment> {
   const issueComments = raw.comments
@@ -870,6 +874,7 @@ function toComments(raw: {
         author: toActor(review.author),
         body: review.body ?? "",
         createdAt: submittedAt,
+        ...(review.commit ? { reviewCommit: review.commit.oid } : {}),
         editedAt: review.lastEditedAt ?? null,
         url: trimmed(review.url),
         path: null,
@@ -1678,6 +1683,12 @@ function toThreadComment(
     editedAt: comment.lastEditedAt,
     url: trimmed(comment.url),
     ...(reviewUrl === null ? {} : { reviewUrl }),
+    ...(comment.pullRequestReview?.submittedAt && comment.pullRequestReview.commit
+      ? {
+          reviewCommit: comment.pullRequestReview.commit.oid,
+          reviewSubmittedAt: comment.pullRequestReview.submittedAt,
+        }
+      : {}),
     ...("reactionGroups" in comment
       ? { reactions: toReactions(comment.reactionGroups, viewer) }
       : {}),

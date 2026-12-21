@@ -314,6 +314,10 @@ describe("ElectronProtocol", () => {
           );
           assert.include(
             response.headers.get("content-security-policy") ?? "",
+            "worker-src 'self' blob: data:",
+          );
+          assert.include(
+            response.headers.get("content-security-policy") ?? "",
             "img-src 'self' t3code-dev: blob: data: http: https:",
           );
           assert.include(

@@ -281,6 +281,7 @@ import {
   PullRequestOperationError,
   PullRequestReactionInput,
   PullRequestProjectionsInput,
+  ProjectionDashboard,
   PullRequestRef,
   PullRequestRoutingResult,
   PullRequestRoutingIdentityInput,
@@ -757,6 +758,8 @@ export const WS_METHODS = {
   pullRequestsArtifacts: "pullRequests.artifacts",
   pullRequestsReviewGuide: "pullRequests.reviewGuide",
   pullRequestsProjections: "pullRequests.projections",
+  projectionDashboard: "pullRequests.projectionDashboard",
+  retryProjection: "pullRequests.retryProjection",
   pullRequestsGenerateReviewGuide: "pullRequests.generateReviewGuide",
   pullRequestsThreadComments: "pullRequests.threadComments",
   pullRequestsDiffFileContents: "pullRequests.diffFileContents",
@@ -1493,7 +1496,18 @@ const WsPullRequestsArtifactsRpc = Rpc.make(WS_METHODS.pullRequestsArtifacts, {
   error: PullRequestRpcError,
 });
 
+const ProjectionDashboardRpc = Rpc.make(WS_METHODS.projectionDashboard, {
+  payload: Schema.Struct({}),
+  success: ProjectionDashboard,
+  error: PullRequestRpcError,
+});
+const RetryProjectionRpc = Rpc.make(WS_METHODS.retryProjection, {
+  payload: PullRequestRef,
+  success: Schema.Struct({}),
+  error: PullRequestRpcError,
+});
 const WsPullRequestsProjectionsRpc = Rpc.make(WS_METHODS.pullRequestsProjections, {
+  stream: true,
   payload: PullRequestProjectionsInput,
   success: ReviewGuideProjections,
   error: PullRequestRpcError,
@@ -2946,6 +2960,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsPullRequestsArtifactsRpc,
   WsPullRequestsReviewGuideRpc,
   WsPullRequestsProjectionsRpc,
+  ProjectionDashboardRpc,
+  RetryProjectionRpc,
   WsPullRequestsGenerateReviewGuideRpc,
   WsPullRequestsThreadCommentsRpc,
   WsPullRequestsDiffFileContentsRpc,

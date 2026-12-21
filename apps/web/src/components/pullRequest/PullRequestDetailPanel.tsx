@@ -199,6 +199,7 @@ import {
 } from "./pullRequestPresentation";
 import { resolveFilterOptions } from "./pullRequestListOptions";
 import { PullRequestGuideTab } from "./PullRequestGuideTab";
+import { lastViewerReview } from "@t3tools/contracts";
 import { guideRunKey, useGuideRunStore } from "./guide/guideRunStore";
 import { useReviewGuideWriter } from "./guide/useReviewGuideWriter";
 
@@ -526,13 +527,15 @@ export function PullRequestDetailPanel({
     tabs: new Set<PullRequestDetailTab>([requestedTab]),
   }));
   const [activityIntentKey, setActivityIntentKey] = useState<string | null>(null);
-  const loadActivity = shouldLoadPullRequestActivity({
-    activeTab: requestedTab,
-    mountedTabs: tabMountState.key === tabScopeKey ? tabMountState.tabs : null,
-    activityIntent: activityIntentKey === pullRequestKey,
-    backgroundThread,
-    hasTimelineReveal: revealAnchor?.kind === "timeline",
-  });
+  const loadActivity =
+    (requestedTab === "guide" && !backgroundThread) ||
+    shouldLoadPullRequestActivity({
+      activeTab: requestedTab,
+      mountedTabs: tabMountState.key === tabScopeKey ? tabMountState.tabs : null,
+      activityIntent: activityIntentKey === pullRequestKey,
+      backgroundThread,
+      hasTimelineReveal: revealAnchor?.kind === "timeline",
+    });
   const {
     canWriteSourceControl,
     detailQuery,
@@ -549,13 +552,22 @@ export function PullRequestDetailPanel({
     ? hostClient.changeRequestArtifactsUrl?.(detail.url)
     : null;
   const isTabAvailable = (value: PullRequestDetailTab) =>
-    (value !== "code" || codeTabAvailable) &&
-    (value !== "artifacts" || !!artifactsUrl);
+    (value !== "code" || codeTabAvailable) && (value !== "artifacts" || !!artifactsUrl);
+  const [incrementalKey, setIncrementalKey] = useState<string | null>(null);
+  const reviewed =
+    detail && activity ? lastViewerReview(activity, detail.viewer)?.reviewCommit : undefined;
+  const comparisonKey = `${guideKey}:${reviewed}:${detail?.headSha}`;
+  const sinceReview = incrementalKey === comparisonKey ? reviewed : undefined;
   const projectionQuery = useEnvironmentQuery(
     detail?.headSha && !backgroundThread
       ? pullRequestEnvironment.projections({
           environmentId,
-          input: { ...reference, headSha: detail.headSha, baseBranch: detail.baseBranch },
+          input: {
+            ...reference,
+            headSha: detail.headSha,
+            baseBranch: detail.baseBranch,
+            ...(sinceReview ? { sinceReview } : {}),
+          },
         })
       : null,
   );
@@ -2476,6 +2488,12 @@ export function PullRequestDetailPanel({
                   key={guideKey}
                   guidesEnabled={reviewGuidesEnabled}
                   projectionQuery={projectionQuery}
+                  sinceReview={sinceReview}
+                  onCompareSinceReview={
+                    reviewed && reviewed !== detail.headSha
+                      ? () => setIncrementalKey(sinceReview ? null : comparisonKey)
+                      : undefined
+                  }
                   headSha={detail.headSha ?? null}
                   baseBranch={detail.baseBranch}
                   environmentId={environmentId}

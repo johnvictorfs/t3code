@@ -38,6 +38,13 @@ const encodeServerSettings = Schema.encodeSync(ServerSettings);
 const encodeServerSettingsPatch = Schema.encodeSync(ServerSettingsPatch);
 const decodeClaudeSettings = Schema.decodeUnknownSync(ClaudeSettings);
 
+it("changes one projection limit without resetting the other controls", () => {
+  expect(decodeServerSettingsPatch({ projectionConcurrency: 2 })).toEqual({
+    projectionConcurrency: 2,
+  });
+  expect(() => decodeServerSettingsPatch({ projectionConcurrency: 3 })).toThrow();
+});
+
 describe("storage cleanup settings", () => {
   it("keeps cleanup disabled for existing installations", () => {
     expect(decodeServerSettings({}).worktreeCleanup).toBeNull();

@@ -17,7 +17,7 @@ import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { GuideProjections } from "./guide/GuideProjections";
-import { ProjectionViewer } from "./guide/ProjectionViewer";
+import { ProjectionProgress, ProjectionViewer } from "./guide/ProjectionViewer";
 import type { ExcerptCommenting } from "./guide/GuideExcerpt";
 import { GuideProseContext } from "./guide/GuideProse";
 import { GuideTour } from "./guide/GuideTour";
@@ -31,6 +31,8 @@ import {
 import type { PullRequestCompletionScope } from "./PullRequestMarkdownTextarea";
 
 export function PullRequestGuideTab({
+  sinceReview,
+  onCompareSinceReview,
   projectionQuery,
   headSha,
   baseBranch,
@@ -50,6 +52,8 @@ export function PullRequestGuideTab({
   onOpenFile,
   onTourShown,
 }: {
+  sinceReview?: string | undefined;
+  onCompareSinceReview?: (() => void) | undefined;
   projectionQuery: Pick<
     EnvironmentQueryView<ReviewGuideProjections>,
     "data" | "error" | "isPending" | "refresh"
@@ -107,7 +111,7 @@ export function PullRequestGuideTab({
         };
   const guide = guidesEnabled ? (data?.guide ?? null) : null;
   const [selectedView, setSelectedView] = useState("tour");
-  const currentGuide = guide?.headSha === headSha ? guide : null;
+  const currentGuide = !sinceReview && guide?.headSha === headSha ? guide : null;
   const projections = projectionQuery.data ?? currentGuide?.projections;
   const viewers = projectionQuery.data?.viewers ?? [];
   const canView = headSha !== null && viewers.length > 0;
@@ -170,13 +174,21 @@ export function PullRequestGuideTab({
           <Toggle value="projections">{gt`Projections`}</Toggle>
           {canView ? <Toggle value="viewer">{gt`Interactive`}</Toggle> : null}
         </ToggleGroup>
+        {onCompareSinceReview && view !== "tour" ? (
+          <Button
+            size="xs"
+            variant="outline"
+            aria-pressed={Boolean(sinceReview)}
+            onClick={onCompareSinceReview}
+          >{gt`Since my last review`}</Button>
+        ) : null}
         {!guide ? writeButton(failure === null ? gt`Write guide` : gt`Try again`, "sm") : null}
       </div>
       {view === "viewer" && headSha && active ? (
         <ProjectionViewer
-          key={`${headSha}:${baseBranch}`}
+          key={`${headSha}:${baseBranch}:${sinceReview}`}
           environmentId={environmentId}
-          input={{ ...reference, headSha, baseBranch }}
+          input={{ ...reference, headSha, baseBranch, ...(sinceReview ? { sinceReview } : {}) }}
           viewers={viewers}
         />
       ) : null}
@@ -201,7 +213,16 @@ export function PullRequestGuideTab({
                 ) : null}
               </>
             ) : null}
-            {projectionQuery.isPending ? <Spinner /> : null}
+            {projectionQuery.isPending ? (
+              <ProjectionProgress key={headSha} progress={projectionQuery.data?.progress} />
+            ) : null}
+            {projections?.status === "timeout" ? (
+              <Alert variant="warning">
+                <AlertDescription>
+                  <T>The comparison timed out. Some diagrams may be missing.</T>
+                </AlertDescription>
+              </Alert>
+            ) : null}
             {projectionQuery.error || !headSha ? (
               <Alert variant="warning">
                 <AlertDescription>
@@ -209,7 +230,10 @@ export function PullRequestGuideTab({
                 </AlertDescription>
               </Alert>
             ) : null}
-            {projectionQuery.error || (projections && projections.status !== "complete") ? (
+            {projectionQuery.error ||
+            (projections &&
+              projections.status !== "complete" &&
+              projections.status !== "loading") ? (
               <Button
                 className="self-start"
                 size="xs"
@@ -220,6 +244,13 @@ export function PullRequestGuideTab({
             ) : null}
             {projections || currentGuide ? (
               <GuideProjections
+                key={`${headSha}:${baseBranch}:${sinceReview}`}
+                environmentId={environmentId}
+                input={
+                  headSha
+                    ? { ...reference, headSha, baseBranch, ...(sinceReview ? { sinceReview } : {}) }
+                    : null
+                }
                 projections={projections}
                 stops={currentGuide?.stops ?? []}
                 onOpenFile={onOpenFile}

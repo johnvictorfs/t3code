@@ -54,13 +54,38 @@ export const PullRequestReviewGuideStop = Schema.Struct({
 });
 export type PullRequestReviewGuideStop = typeof PullRequestReviewGuideStop.Type;
 
+export const ProjectionCompatibility = Schema.Struct({
+  level: Schema.Literals(["breaking", "unknown", "additive", "compatible"]),
+  reason: Schema.String,
+});
+
 export const ReviewGuideProjections = Schema.Struct({
+  impact: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        workspace: Schema.String,
+        direct: Schema.Array(Schema.String),
+        indirect: Schema.Array(Schema.String),
+      }),
+    ),
+  ),
   viewers: Schema.optionalKey(
     Schema.Array(Schema.Struct({ id: TrimmedNonEmptyString, title: TrimmedNonEmptyString })),
   ),
   html: Schema.optionalKey(Schema.NonEmptyString),
   files: Schema.optionalKey(Schema.Array(GuidePath)),
-  status: Schema.Literals(["complete", "unavailable", "failed"]),
+  status: Schema.Literals(["loading", "complete", "unavailable", "failed", "timeout"]),
+  progress: Schema.optionalKey(
+    Schema.Union([
+      Schema.Struct({ stage: Schema.Literals(["checkout", "discover"]) }),
+      Schema.Struct({
+        stage: Schema.Literals(["render", "interactive"]),
+        title: Schema.String,
+        index: PositiveInt,
+        total: PositiveInt,
+      }),
+    ]),
+  ),
   typescriptApiUnavailable: Schema.optionalKey(Schema.Boolean),
   exports: Schema.optionalKey(
     Schema.Array(
@@ -73,6 +98,15 @@ export const ReviewGuideProjections = Schema.Struct({
   ),
   images: Schema.Array(
     Schema.Struct({
+      projection: Schema.optionalKey(Schema.String),
+      compatibility: Schema.optionalKey(
+        Schema.Struct({
+          breaking: Schema.Number,
+          unknown: Schema.Number,
+          additive: Schema.Number,
+          compatible: Schema.Number,
+        }),
+      ),
       title: TrimmedNonEmptyString,
       paths: Schema.Array(GuidePath),
       png: Schema.NonEmptyString,
@@ -82,8 +116,11 @@ export const ReviewGuideProjections = Schema.Struct({
         Schema.Array(
           Schema.Struct({
             status: Schema.Literals(["added", "removed", "modified"]),
+            compatibility: Schema.optionalKey(ProjectionCompatibility),
+            entity: Schema.optionalKey(Schema.Boolean),
             id: Schema.String,
             label: Schema.String,
+            previous: Schema.optionalKey(Schema.String),
           }),
         ),
       ),

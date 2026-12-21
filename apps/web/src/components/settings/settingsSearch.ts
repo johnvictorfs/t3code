@@ -1606,6 +1606,13 @@ const SETTINGS_SEARCH_ITEMS = [
     scope: "project-defaults",
   },
   {
+    id: "prebuild-projections",
+    title: msg("Prebuild PR projections"),
+    to: "/settings/source-control",
+    searchTerms: [msg("Commits & pull requests"), msg("Projections")],
+    environmentOnly: true,
+  },
+  {
     id: "review-guides",
     title: msg("Review guides (beta)"),
     to: "/settings/source-control",

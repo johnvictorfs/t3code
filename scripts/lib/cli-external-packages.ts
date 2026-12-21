@@ -45,6 +45,10 @@ const CURSOR_RUNTIME_DEPENDENCIES = [
 ] as const;
 
 export function isRuntimeExternalCliDependency(id: string): boolean {
+  // The Projections CLI reads the compiler and standard library files from each scratch checkout.
+  if (id === "typescript" || id.startsWith("typescript/")) {
+    return true;
+  }
   return (
     CLI_RUNTIME_EXTERNAL_PREFIXES.some((prefix) => id.startsWith(prefix)) ||
     CURSOR_RUNTIME_DEPENDENCIES.some((name) => id === name || id.startsWith(`${name}/`))

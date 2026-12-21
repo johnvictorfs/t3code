@@ -2990,6 +2990,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       : {
           asarUnpack: [
             "**/node_modules/@transcribe-cpp/**/*.{dylib,so,so.*}",
+            "**/node_modules/typescript/{package.json,lib/typescript.js}",
             // Independent ZIP entries let the Mac updater reuse these assets across ASAR changes.
             ...(platform === "mac"
               ? ["apps/server/dist/client/assets/*.{otf,ttf,woff,woff2,glb}", ...officeUnpack]
@@ -2998,6 +2999,16 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
         }),
     extraResources: [
       ...DESKTOP_EXTRA_RESOURCES,
+      // Electron Builder strips declarations from dependencies. Projections needs them at runtime.
+      ...(platform === "win"
+        ? []
+        : [
+            {
+              from: "node_modules/typescript/lib",
+              to: "app.asar.unpacked/node_modules/typescript/lib",
+              filter: ["lib*.d.ts"],
+            },
+          ]),
       ...(platform === "linux" ? LINUX_CAPTURE_EXTRA_RESOURCES : []),
       ...(platform === "linux" ? LINUX_BROWSER_SECRET_EXTRA_RESOURCES : []),
       ...(platform === "mac" ? MAC_APPLE_SPEECH_EXTRA_RESOURCES : []),

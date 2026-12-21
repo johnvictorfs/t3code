@@ -25,6 +25,8 @@ import {
   type PullRequestDiffInput,
   type PullRequestListEntry,
   type PullRequestRef,
+  type PullRequestProjectionsInput,
+  type ReviewGuideProjections,
   type PullRequestMergeMethod,
   type PullRequestLabel,
   type PullRequestLabelCandidateList,
@@ -60,6 +62,7 @@ import {
   type QueryAnswerHandler,
   revalidateOnMount,
 } from "./runtime.ts";
+import { runStream } from "../rpc/client.ts";
 import { createPullRequestRouter } from "./pullRequestRouting.ts";
 import { resendAfterSocketLoss } from "../operations/commands.ts";
 import * as PullRequestDiffLoader from "./pullRequestDiffHttp.ts";
@@ -2285,10 +2288,46 @@ export function createPullRequestEnvironmentAtoms<R, E>(
         }),
     }),
     reviewGuide,
-    projections: createEnvironmentRpcQueryAtomFamily(runtime, {
+    projectionDashboard: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:pull-requests:projection-dashboard",
+      tag: WS_METHODS.projectionDashboard,
+      staleTimeMs: 5000,
+    }),
+    retryProjection: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:pull-requests:retry-projection",
+      tag: WS_METHODS.retryProjection,
+    }),
+    projections: createEnvironmentQueryAtomFamily(runtime, {
       label: "environment-data:pull-requests:projections",
-      tag: WS_METHODS.pullRequestsProjections,
-      execute: (input) => routedRequest(WS_METHODS.pullRequestsProjections, input),
+      execute: (
+        input: PullRequestProjectionsInput,
+        emit: (value: ReviewGuideProjections) => Effect.Effect<void>,
+      ) =>
+        runStream(WS_METHODS.pullRequestsProjections, input).pipe(
+          Stream.tap((snapshot) => (snapshot.status === "loading" ? emit(snapshot) : Effect.void)),
+          Stream.runLast,
+          Effect.flatMap((last) => {
+            if (Option.isNone(last) || last.value.status === "loading") {
+              return Effect.fail(
+                new PullRequestOperationError({
+                  operation: "projections",
+                  detail: "The comparison stopped before it finished. Retry the comparison.",
+                }),
+              );
+            }
+            return Effect.succeed(last.value);
+          }),
+          Effect.timeoutOrElse({
+            duration: "5 minutes",
+            orElse: () =>
+              Effect.fail(
+                new PullRequestOperationError({
+                  operation: "projections",
+                  detail: "The comparison timed out after five minutes. Retry the comparison.",
+                }),
+              ),
+          }),
+        ),
       staleTimeMs: 10 * 60_000,
     }),
     generateReviewGuide: createEnvironmentRpcCommand(runtime, {

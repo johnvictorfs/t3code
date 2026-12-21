@@ -1,5 +1,6 @@
 import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type {
+  ProjectionDashboard,
   PullRequestActivity,
   PullRequestDetail,
   PullRequestRef,
@@ -75,6 +76,38 @@ vi.mock(import("~/state/pullRequests"), async (original) => {
       html: `<script>fetch("data:,chart").catch(() => parent.parent.postMessage("chart ready", "*"))</script>`,
     }),
   );
+  const job = {
+    projectId: ProjectId.make("project"),
+    host: "github.com",
+    repository: "owner/repo",
+    number: 7,
+    title: "Fix exports",
+    updatedAt: "2026-01-01T00:00:00Z",
+    state: "failed",
+    error: "Viewer timed out",
+    lastSuccess: null,
+    review: "updated",
+    unanswered: 1,
+  } as const;
+  const dashboard = At.make(
+    AR.success({
+      jobs: [
+        job,
+        {
+          ...job,
+          number: 8,
+          title: "Already reviewed",
+          state: "cached",
+          error: null,
+          review: "reviewed",
+          unanswered: 0,
+        },
+      ],
+      bytes: 2097152,
+      paused: false,
+      error: null,
+    } satisfies ProjectionDashboard),
+  );
   const getDetailAtom = (number: number) => {
     let atom = harness.detailAtoms.get(number);
     if (atom === undefined) {
@@ -95,6 +128,11 @@ vi.mock(import("~/state/pullRequests"), async (original) => {
     ...actual,
     pullRequestEnvironment: {
       ...actual.pullRequestEnvironment,
+      projectionDashboard: () => dashboard,
+      retryProjection: {
+        ...actual.pullRequestEnvironment.retryProjection,
+        permissionAtom: () => allowed,
+      },
       detail: ((target: { readonly input: PullRequestRef }) =>
         getDetailAtom(target.input.number)) as never,
       activity: ((target: { readonly input: PullRequestRef }) => {
@@ -115,9 +153,32 @@ vi.mock(import("~/state/pullRequests"), async (original) => {
 });
 
 import { PullRequestDetailPanel } from "./PullRequestDetailPanel";
+import { ProjectionActivity, ProjectionBadge } from "./ProjectionActivity";
 
 const environmentId = EnvironmentId.make("environment");
 const projectId = ProjectId.make("project");
+
+it("shows build failures in the list, retries a single PR and opens outstanding reviews", async () => {
+  const input = { projectId, host: "github.com", repository: "owner/repo", number: 7 };
+  const select = vi.fn();
+  harness.command.mockReset();
+  const view = (mode: "activity" | "inbox") => (
+    <ProjectionActivity view={mode} environmentId={environmentId} label="Local" onSelect={select} />
+  );
+  await using screen = await render(
+    <ProjectionBadge entry={{ ...input, environmentId, updatedAt: "2026-01-01T00:00:00Z" }} />,
+  );
+  await expect.element(screen.getByText("Failed")).toBeVisible();
+  await screen.rerender(view("activity"));
+  await expect.element(screen.getByText("2.0 MiB")).toBeVisible();
+  await expect.element(screen.getByText("Viewer timed out")).toBeVisible();
+  await userEvent.click(screen.getByText("Retry"));
+  expect(harness.command).toHaveBeenCalledWith({ environmentId, input });
+  await screen.rerender(view("inbox"));
+  await expect.element(screen.getByText(/Already reviewed/)).not.toBeInTheDocument();
+  await userEvent.click(screen.getByText(/New commits since review/));
+  expect(select).toHaveBeenCalledWith({ environmentId, ...input });
+});
 
 const makeDetail = (number: number): PullRequestDetail => ({
   provider: SourceControlProviderKind.make("github"),

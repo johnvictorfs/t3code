@@ -1541,6 +1541,9 @@ export type CodexMcpToolApproval = typeof CodexMcpToolApproval.Type;
 export function codexMcpToolApprovalKey(approval: CodexMcpToolApproval): string {
   return JSON.stringify([approval.projectId, approval.instanceId, approval.server, approval.tool]);
 }
+const ProjectionConcurrency = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 2 }));
+const ProjectionCacheMiB = Schema.Int.check(Schema.isBetween({ minimum: 16, maximum: 4096 }));
+const ProjectionRetentionHours = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 720 }));
 
 export const ServerSettings = Schema.Struct({
   // Null means unmigrated; empty is authoritative and must not resurrect cleared preferences.
@@ -1783,6 +1786,15 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
   reviewGuidesEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  projectionPauseOnBattery: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  projectionConcurrency: ProjectionConcurrency.pipe(Schema.withDecodingDefault(Effect.succeed(1))),
+  projectionCacheMiB: ProjectionCacheMiB.pipe(Schema.withDecodingDefault(Effect.succeed(128))),
+  projectionRetentionHours: ProjectionRetentionHours.pipe(
+    Schema.withDecodingDefault(Effect.succeed(24)),
+  ),
+  projectionPrebuildRepositories: Schema.Array(TrimmedNonEmptyString).pipe(
+    Schema.withDecodingDefault(Effect.succeed([])),
+  ),
   reviewGuideModelSelection: Schema.NullOr(ModelSelection).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
@@ -2519,6 +2531,11 @@ export const ServerSettingsPatch = Schema.Struct({
   ),
   sourceControlWriterModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelection)),
   reviewGuidesEnabled: Schema.optionalKey(Schema.Boolean),
+  projectionPrebuildRepositories: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
+  projectionPauseOnBattery: Schema.optionalKey(Schema.Boolean),
+  projectionConcurrency: Schema.optionalKey(ProjectionConcurrency),
+  projectionCacheMiB: Schema.optionalKey(ProjectionCacheMiB),
+  projectionRetentionHours: Schema.optionalKey(ProjectionRetentionHours),
   reviewGuideModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelection)),
   reviewGuideInstructions: Schema.optionalKey(TrimmedString),
   pullRequestMergeMethod: Schema.optionalKey(Schema.NullOr(PullRequestMergeMethod)),

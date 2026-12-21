@@ -165,10 +165,41 @@ export const PullRequestComment = Schema.Struct({
   reviewState: Schema.NullOr(Schema.String),
   /** Whether this approval is confirmed as current. Unconfirmed notes are history only. */
   approvalConfirmed: Schema.optional(Schema.Boolean),
+  reviewCommit: Schema.optional(TrimmedNonEmptyString),
   reactions: Schema.optional(Schema.Array(PullRequestReaction)),
   canEdit: Schema.optional(Schema.Boolean),
 });
 export type PullRequestComment = typeof PullRequestComment.Type;
+
+export function lastViewerReview(activity: PullRequestActivity, viewer: string | undefined) {
+  if (!viewer) {
+    return undefined;
+  }
+  const login = viewer.toLowerCase();
+  let latest: { createdAt: string; reviewCommit?: string | undefined } | undefined;
+  for (const comment of activity.comments) {
+    if (
+      comment.kind === "review" &&
+      comment.author?.login.toLowerCase() === login &&
+      (!latest || comment.createdAt > latest.createdAt)
+    ) {
+      latest = comment;
+    }
+  }
+  // GitHub omits the timeline entry when a review contains only inline comments.
+  for (const thread of activity.reviewThreads) {
+    for (const comment of thread.comments) {
+      if (
+        comment.reviewSubmittedAt &&
+        comment.author?.login.toLowerCase() === login &&
+        (!latest || comment.reviewSubmittedAt > latest.createdAt)
+      ) {
+        latest = { createdAt: comment.reviewSubmittedAt, reviewCommit: comment.reviewCommit };
+      }
+    }
+  }
+  return latest;
+}
 
 export const PullRequestDiffSide = Schema.Literals(["left", "right"]);
 export type PullRequestDiffSide = typeof PullRequestDiffSide.Type;
@@ -185,6 +216,8 @@ export const PullRequestThreadComment = Schema.Struct({
   url: Schema.NullOr(Schema.String),
   /** The review that posted the comment, so a link to a review with no text finds its comments. */
   reviewUrl: Schema.optional(Schema.NullOr(Schema.String)),
+  reviewCommit: Schema.optional(TrimmedNonEmptyString),
+  reviewSubmittedAt: Schema.optional(IsoDateTime),
   reactions: Schema.optional(Schema.Array(PullRequestReaction)),
   canEdit: Schema.optional(Schema.Boolean),
 });
@@ -503,11 +536,40 @@ export type PullRequestArtifacts = typeof PullRequestArtifacts.Type;
 
 export const PullRequestProjectionsInput = Schema.Struct({
   ...PullRequestRef.fields,
+  sinceReview: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[a-f0-9]{40}$/))),
   viewerId: Schema.optionalKey(TrimmedNonEmptyString),
+  focus: Schema.optionalKey(
+    Schema.Struct({
+      projection: TrimmedNonEmptyString,
+      entity: Schema.NonEmptyString.check(Schema.isMaxLength(4096), Schema.isPattern(/^[^\0]+$/)),
+    }),
+  ),
   headSha: TrimmedNonEmptyString,
   baseBranch: GitRefName,
 });
 export type PullRequestProjectionsInput = typeof PullRequestProjectionsInput.Type;
+
+export const ProjectionJob = Schema.Struct({
+  projectId: ProjectId,
+  host: Schema.String,
+  repository: Schema.String,
+  number: PositiveInt,
+  title: Schema.String,
+  updatedAt: Schema.String,
+  state: Schema.Literals(["queued", "building", "cached", "failed", "evicted"]),
+  lastSuccess: Schema.NullOr(Schema.Number),
+  error: Schema.NullOr(Schema.String),
+  review: Schema.Literals(["unknown", "unreviewed", "updated", "reviewed"]),
+  unanswered: NonNegativeInt,
+});
+export type ProjectionJob = typeof ProjectionJob.Type;
+export const ProjectionDashboard = Schema.Struct({
+  jobs: Schema.Array(ProjectionJob),
+  bytes: NonNegativeInt,
+  paused: Schema.Boolean,
+  error: Schema.NullOr(Schema.String),
+});
+export type ProjectionDashboard = typeof ProjectionDashboard.Type;
 
 /** `query` asks the host for matches past the first page of candidates. */
 export const PullRequestReviewerCandidatesInput = Schema.Struct({

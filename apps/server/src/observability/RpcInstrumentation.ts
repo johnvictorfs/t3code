@@ -164,6 +164,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.pullRequestsArtifacts]: "pull-requests",
   [WS_METHODS.pullRequestsReviewGuide]: "pull-requests",
   [WS_METHODS.pullRequestsProjections]: "pull-requests",
+  [WS_METHODS.projectionDashboard]: "pull-requests",
+  [WS_METHODS.retryProjection]: "pull-requests",
   [WS_METHODS.pullRequestsGenerateReviewGuide]: "pull-requests",
   [WS_METHODS.pullRequestsThreadComments]: "pull-requests",
   [WS_METHODS.pullRequestsDiffFileContents]: "pull-requests",

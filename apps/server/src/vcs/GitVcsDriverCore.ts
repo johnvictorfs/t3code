@@ -2067,10 +2067,12 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         if (!input.allowNonZeroExit && exitCode !== 0) {
           const detail = prePush?.failedDetail() ?? null;
           const reason = detail === null ? classifyGitFailure(stderr.text) : "push_hook_failed";
+          const fetchDetail =
+            input.args[0] === "fetch" ? fetchFailureDetail(stderr.text) : undefined;
           return yield* new GitCommandError({
             ...gitCommandContext(commandInput),
             ...(reason === null ? {} : { reason }),
-            detail: detail ?? gitFailureDetail(reason),
+            detail: detail ?? fetchDetail ?? gitFailureDetail(reason),
             exitCode,
             stdoutLength: stdout.text.length,
             stderrLength: stderr.text.length,

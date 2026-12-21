@@ -36,6 +36,7 @@ import {
 } from "./pullRequestPresentation";
 import type { PullRequestGlyphIcon } from "./pullRequestIcons";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { ProjectionBadge } from "./ProjectionActivity";
 
 const LABEL_SLOTS = [
   { overflow: "@xl/pr-row-meta:hidden" },
@@ -269,6 +270,7 @@ function PullRequestRowImpl({
           }
           status={
             <>
+              {entry.state === "open" && !entry.isDraft ? <ProjectionBadge entry={entry} /> : null}
               {entry.stack ? (
                 <PullRequestStackPopover
                   environmentId={entry.environmentId}

@@ -105,6 +105,7 @@ const reactionGroups = (groups: ReadonlyArray<Json> | undefined) =>
     named: { nodes: nodesIn(reactors).map((node) => ({ __typename: "User", ...node })) },
   }));
 const remark = ({ author, reactionGroups: groups, ...raw }: Json) => ({
+  commit: null,
   body: "",
   lastEditedAt: null,
   isMinimized: false,
@@ -435,7 +436,13 @@ describe("pull request detail decoding", () => {
     comments: [{ id: "c1", body: "second", createdAt: "2026-07-04T00:00:00Z" }],
     reviews: [
       { id: "r1", body: "first", state: "CHANGES_REQUESTED", submittedAt: "2026-07-03T00:00:00Z" },
-      { id: "r2", body: "   ", state: "APPROVED", submittedAt: "2026-07-06T00:00:00Z" },
+      {
+        id: "r2",
+        body: "   ",
+        state: "APPROVED",
+        submittedAt: "2026-07-06T00:00:00Z",
+        commit: { oid: "reviewed" },
+      },
     ],
     commits: [
       {
@@ -474,6 +481,7 @@ describe("pull request detail decoding", () => {
                   isMinimized: false,
                   author: null,
                   submittedAt: null,
+                  commit: null,
                   ...review,
                 }),
               ),
@@ -662,6 +670,7 @@ describe("pull request detail decoding", () => {
     const detail = expectSuccess(activity(JSON.parse(detailJson) as Record<string, unknown>));
     expect(detail.comments.map((comment) => comment.id)).toEqual(["r1", "c1", "r2"]);
     expect(detail.comments.at(-1)?.reviewState).toBe("APPROVED");
+    expect(detail.comments.at(-1)?.reviewCommit).toBe("reviewed");
   });
 
   it("drops the bodyless review GitHub opens to hold line comments", () => {
@@ -711,6 +720,8 @@ describe("review thread decoding", () => {
                   body: "fixed",
                   createdAt: "2026-07-01T01:00:00Z",
                   pullRequestReview: {
+                    submittedAt: null,
+                    commit: null,
                     url: "https://github.com/acme/web/pull/1#pullrequestreview-9",
                   },
                 },

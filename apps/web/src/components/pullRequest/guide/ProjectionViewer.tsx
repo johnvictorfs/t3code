@@ -4,10 +4,12 @@ import type {
   ReviewGuideProjections,
 } from "@t3tools/contracts";
 import type { HtmlRenderTheme } from "@t3tools/shared/htmlRender";
-import { useGT } from "gt-react";
+import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
+import { useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
 import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
+import { useNowSecond } from "~/hooks/useNowSecond";
 import { pullRequestEnvironment } from "~/state/pullRequests";
 import { useEnvironmentQuery } from "~/state/query";
 
@@ -15,6 +17,33 @@ import { Alert, AlertDescription } from "../../ui/alert";
 import { Button } from "../../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger } from "../../ui/select";
 import { Spinner } from "../../ui/spinner";
+
+export function ProjectionProgress({ progress }: { progress: ReviewGuideProjections["progress"] }) {
+  const gt = useGT();
+  const resolve = useMessages();
+  const now = useNowSecond();
+  const [start] = useState(now);
+  let label = gt`Waiting for the server`;
+  if (progress?.stage === "checkout") {
+    label = gt`Preparing the comparison`;
+  } else if (progress?.stage === "discover") {
+    label = gt`Finding matching diagrams`;
+  } else if (progress?.stage === "render" || progress?.stage === "interactive") {
+    label = gt`Rendering ${{ title: progress.title }}`;
+  }
+  return (
+    <div className="flex min-h-8 items-center gap-2 text-xs text-muted-foreground">
+      <Spinner size="sm" aria-hidden />
+      <span role="status" className="min-w-0 truncate">
+        {label}
+        {progress?.stage === "render" ? ` (${progress.index} / ${progress.total})` : null}
+      </span>
+      <span className="ml-auto shrink-0 tabular-nums">
+        {now > start ? formatDuration(now - start, resolve) : null}
+      </span>
+    </div>
+  );
+}
 
 function themedProjectionPage(html: string, theme: HtmlRenderTheme) {
   const variables = {
@@ -90,7 +119,11 @@ export function ProjectionViewer({
           <Button size="xs" variant="outline" onClick={query.refresh}>{gt`Retry`}</Button>
         </Alert>
       ) : null}
-      {query.isPending && !html ? <Spinner className="m-auto" /> : null}
+      {query.isPending && !html ? (
+        <div className="p-4">
+          <ProjectionProgress progress={query.data?.progress} />
+        </div>
+      ) : null}
       {html && selected ? (
         <iframe
           title={selected.title}

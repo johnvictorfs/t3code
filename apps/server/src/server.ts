@@ -1094,6 +1094,7 @@ const layerMakeRoutes = Layer.mergeAll(
 ).pipe(
   Layer.provide(
     PullRequestReviewGuideService.layer.pipe(
+      Layer.provide(layerHostPowerMonitor),
       Layer.provide(PullRequestReviewGuides.layer),
       Layer.provide(VcsProcess.layer),
     ),

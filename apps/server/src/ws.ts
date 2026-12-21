@@ -96,6 +96,7 @@ import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { ProviderSetupError } from "@t3tools/contracts/providerSetup";
 import type { UsageLimitSourceSnapshot } from "@t3tools/contracts/providerUsageLimits";
 import type { PullRequestRef } from "@t3tools/contracts/pullRequest";
+import type { ReviewGuideProjections } from "@t3tools/contracts/pullRequestReviewGuide";
 import {
   RelayClientInstallFailedError,
   type RelayClientInstallProgressEvent,
@@ -4544,8 +4545,22 @@ const layerWsRpc = (
             ),
           [WS_METHODS.pullRequestsReviewGuide]: (input) =>
             withPullRequestViewer(input, reviewGuides.get(input)),
+          [WS_METHODS.projectionDashboard]: () => reviewGuides.dashboard,
+          [WS_METHODS.retryProjection]: (input) => reviewGuides.retryProjection(input),
           [WS_METHODS.pullRequestsProjections]: (input) =>
-            withPullRequestViewer(input, reviewGuides.projections(input)),
+            Stream.callback<ReviewGuideProjections, PullRequestService.PullRequestError>((queue) =>
+              withPullRequestViewer(
+                input,
+                reviewGuides.projections(input, (snapshot) =>
+                  Queue.offer(queue, snapshot).pipe(Effect.asVoid),
+                ),
+              ).pipe(
+                Effect.flatMap((result) => Queue.offer(queue, result)),
+                Effect.andThen(Queue.end(queue)),
+                Effect.catchCause((cause) => Queue.failCause(queue, cause)),
+                Effect.forkScoped,
+              ),
+            ),
           [WS_METHODS.pullRequestsGenerateReviewGuide]: (input) =>
             withPullRequestViewer(input, reviewGuides.generate(input)),
           [WS_METHODS.pullRequestsThreadComments]: (input) =>
