@@ -338,6 +338,7 @@ it.effect.each(["openrouter", "opencode"] as const)(
         description: "",
         baseBranch: "main",
         baseCommit: "abc",
+        diffPath: "/tmp/review.diff",
         settledReview: "",
         modelSelection: { instanceId: writerId, model: "some/model" },
       };

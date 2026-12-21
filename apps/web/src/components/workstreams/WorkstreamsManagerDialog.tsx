@@ -10,7 +10,7 @@ import {
   useEnvironmentMachines,
   useConnectedEnvironmentIds,
 } from "~/state/environments";
-import { useServerConfigs, useThreadShells } from "~/state/entities";
+import { useServerConfigs, useQuietThreadShells } from "~/state/entities";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { Button } from "../ui/button";
 import {
@@ -111,7 +111,7 @@ function EnvironmentWorkstreams({
 }) {
   const gt = useGT();
   const actions = useWorkstreamActions(environmentId);
-  const threads = useThreadShells();
+  const threads = useQuietThreadShells(false);
   const threadCounts = openThreadCounts(threads, environmentId);
   const activeIds = actions.active.map((entry) => entry.id);
 

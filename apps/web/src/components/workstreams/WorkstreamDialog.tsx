@@ -22,13 +22,12 @@ import {
   WORKSTREAM_RESOURCES_MAX,
   type WorkstreamId,
 } from "@t3tools/contracts";
-import { msg, T, useGT } from "gt-react";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { lazy, Suspense, useId, useRef, useState, type RefObject } from "react";
 
-import { m } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
 import { useEnvironmentWorkstreams, useWorkstreamActions } from "~/hooks/useWorkstreams";
-import { useThreadShells } from "~/state/entities";
+import { useQuietThreadShells } from "~/state/entities";
 import {
   PULL_REQUEST_ROW_CLASS,
   PULL_REQUEST_ROW_NUMBER_CLASS,
@@ -194,7 +193,8 @@ function EditWorkstreamBody({
 }) {
   const gt = useGT();
   const actions = useWorkstreamActions(environmentId);
-  const threads = useThreadShells();
+  const m = useMessages();
+  const threads = useQuietThreadShells(false);
   const nameId = useId();
   const briefId = useId();
   const { workstream } = entry;
@@ -237,6 +237,7 @@ function EditWorkstreamBody({
       return;
     }
     showWorkstreamUndoToast({
+      undoLabel: gt`Undo`,
       title: m(msg("Workstream archived")),
       workstreamName: workstream.name,
       onUndo: () => void actions.unarchive(entry),
@@ -261,6 +262,7 @@ function EditWorkstreamBody({
       return;
     }
     showWorkstreamUndoToast({
+      undoLabel: gt`Undo`,
       title: m(msg("Workstream deleted")),
       workstreamName: workstream.name,
       onUndo: () => void actions.restore(entry.id, workstream),

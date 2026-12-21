@@ -9,7 +9,7 @@ import {
   resolveThreadWorkstream,
 } from "@t3tools/client-runtime/state/workstreams";
 import type { EnvironmentId, ScopedThreadRef, WorkstreamId } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { getMessages, msg } from "gt-react";
 
 import { openWorkstreamDialog } from "../components/workstreams/workstreamDialogs";
 import {
@@ -17,7 +17,6 @@ import {
   type ThreadActionMenuState,
 } from "../components/threadActionMenu.logic";
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
-import { m } from "../i18n/messages";
 import {
   readEnvironmentSupportsWorkstreams,
   readEnvironmentWorkstreams,
@@ -46,10 +45,11 @@ export function readThreadWorkstreamMenuState(input: {
 }
 
 /** Toasts a failed move into or out of a workstream. Interrupted and successful moves stay quiet. */
-function reportWorkstreamMoveFailure(result: AtomCommandResult<unknown, unknown>): void {
+async function reportWorkstreamMoveFailure(result: AtomCommandResult<unknown, unknown>) {
   if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) {
     return;
   }
+  const m = await getMessages();
   toastManager.add(
     stackedThreadToast({
       type: "error",
@@ -76,7 +76,7 @@ export async function runThreadWorkstreamAction(input: {
 }): Promise<void> {
   const { action, threadRef, setThreadWorkstream } = input;
   const move = async (workstreamId: WorkstreamId | null) => {
-    reportWorkstreamMoveFailure(await setThreadWorkstream(threadRef, workstreamId));
+    await reportWorkstreamMoveFailure(await setThreadWorkstream(threadRef, workstreamId));
   };
 
   if (action === "workstream:new") {

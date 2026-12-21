@@ -239,6 +239,9 @@ const makeHarness = Effect.fn("makePullRequestsToolkitHarness")(function* (
       PullRequestReviewGuideService.PullRequestReviewGuideService,
       PullRequestReviewGuideService.PullRequestReviewGuideService.of({
         get: () => Effect.succeed(NO_GUIDE),
+        dashboard: Effect.succeed({ jobs: [], bytes: 0, paused: false, error: null }),
+        retryProjection: () => Effect.succeed({}),
+        projections: () => Effect.succeed({ status: "unavailable", images: [] }),
         generate: (input) =>
           Ref.update(guideRequests, (recorded) => [...recorded, input]).pipe(
             Effect.as({

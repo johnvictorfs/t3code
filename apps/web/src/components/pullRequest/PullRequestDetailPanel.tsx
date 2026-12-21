@@ -572,10 +572,7 @@ export function PullRequestDetailPanel({
       : null,
   );
   // An unavailable tab falls back without overwriting the saved selection.
-  const tab =
-    detail === null || isTabAvailable(effectiveTabBeforeDetail)
-      ? effectiveTabBeforeDetail
-      : "summary";
+  const tab = detail === null || isTabAvailable(requestedTab) ? requestedTab : "summary";
   const selectTab = (next: PullRequestDetailTab) => {
     if (tabOnPage) useGuideRunStore.getState().showPageDetailTab(guideKey, next);
     else setTab(next);

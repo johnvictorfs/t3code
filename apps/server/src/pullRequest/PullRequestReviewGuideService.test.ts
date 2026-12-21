@@ -114,38 +114,39 @@ const makeRepositories = Effect.gen(function* () {
   return { root, remote, workspace, headSha, lowerSha, upperSha };
 });
 
-const changeRequestDetail = (headSha: string): ProviderChangeRequestDetail => ({
-  number: 7,
-  title: "Add the feature",
-  url: "https://github.com/acme/app/pull/7",
-  author: { login: "octocat", name: null, avatarUrl: null },
-  body: "Adds the feature.",
-  baseBranch: "stack-base",
-  headBranch: "feature",
-  headSha,
-  state: "open",
-  isDraft: false,
-  mergeability: "mergeable",
-  additions: 10,
-  deletions: 0,
-  changedFiles: 1,
-  createdAt: "2026-07-01T00:00:00Z",
-  updatedAt: "2026-07-02T00:00:00Z",
-  mergedAt: null,
-  closedAt: null,
-  reviewRequestLogins: [],
-  reviewers: [],
-  labels: [],
-  checks: [],
-  mergeCapabilities: { merge: true, squash: true, rebase: true },
-  viewerPermissions: {
-    actions: ["merge"],
-    comment: true,
-    resolve: true,
-    verdicts: ["comment", "approve", "request-changes"],
-    requestReviewers: true,
-  },
-});
+const changeRequestDetail = (headSha: string) =>
+  ({
+    number: 7,
+    title: "Add the feature",
+    url: "https://github.com/acme/app/pull/7",
+    author: { login: "octocat", name: null, avatarUrl: null },
+    body: "Adds the feature.",
+    baseBranch: "stack-base",
+    headBranch: "feature",
+    headSha,
+    state: "open",
+    isDraft: false,
+    mergeability: "mergeable",
+    additions: 10,
+    deletions: 0,
+    changedFiles: 1,
+    createdAt: "2026-07-01T00:00:00Z",
+    updatedAt: "2026-07-02T00:00:00Z",
+    mergedAt: null,
+    closedAt: null,
+    reviewRequestLogins: [],
+    reviewers: [],
+    labels: [],
+    checks: [],
+    mergeCapabilities: { merge: true, squash: true, rebase: true },
+    viewerPermissions: {
+      actions: ["merge"],
+      comment: true,
+      resolve: true,
+      verdicts: ["comment", "approve", "request-changes"],
+      requestReviewers: true,
+    },
+  }) satisfies ProviderChangeRequestDetail;
 
 const activity: PullRequestActivity = {
   comments: [],
@@ -274,6 +275,7 @@ const makeService = (input: {
       ],
       providers: [
         fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+          getViewer: () => Effect.succeed("reviewer"),
           getChangeRequest: () =>
             Effect.succeed({ ...changeRequestDetail(input.headSha), ...input.detail }),
           getChangeRequestActivity: () =>
@@ -618,7 +620,12 @@ it.layer(layerBase, { excludeTestServices: true })("PullRequestReviewGuideServic
           detail: ({ number }) => {
             reads.push(number);
             return Effect.succeed({
-              ...detail("repo", updatedAt),
+              ...changeRequestDetail(updatedAt),
+              capabilities: fakePullRequestProvider("github", {}).capabilities,
+              ...reference,
+              provider: SourceControlProviderKind.make("github"),
+              workspaceRoot: "repo",
+              projectTitle: "App",
               state: "open" as const,
               isDraft: number !== 7,
             });
@@ -1542,7 +1549,7 @@ it.layer(layerBase, { excludeTestServices: true })("PullRequestReviewGuideServic
         ...repositories,
         stored,
         worktreesDirectory,
-        generate: (input) => Deferred.succeed(checkout, input.cwd).pipe(Effect.as({ stops: [] })),
+        generate: (input) => Deferred.succeed(checkout, input.cwd).pipe(Effect.as(featureGuide)),
       });
       yield* service.generate(reference);
       const cwd = yield* Deferred.await(checkout);
@@ -1552,6 +1559,36 @@ it.layer(layerBase, { excludeTestServices: true })("PullRequestReviewGuideServic
         `checkout ${cwd} is outside ${worktreesDirectory}`,
       );
       assert.deepStrictEqual(yield* fs.readDirectory(worktreesDirectory), []);
+    }),
+  );
+
+  it.effect("does not save a provider refusal as a tour of unplaced files", () =>
+    Effect.gen(function* () {
+      const repositories = yield* makeRepositories;
+      const stored = yield* Deferred.make<void>();
+      const service = yield* makeService({
+        ...repositories,
+        stored,
+        generate: () =>
+          Effect.succeed({
+            stops: [
+              {
+                title: "Tour not built",
+                summary: "Git access was denied",
+                attention: null,
+                files: [],
+                excerpts: [],
+                notes: [],
+                questions: [],
+              },
+            ],
+          }),
+      });
+      const runs = yield* watchRuns;
+      yield* runs.generate(service, reference);
+      const result = yield* runs.settled(service, reference);
+      assert.strictEqual(result.run?._tag, "Failed");
+      assert.isFalse(yield* Deferred.isDone(stored));
     }),
   );
 
@@ -1571,25 +1608,42 @@ it.layer(layerBase, { excludeTestServices: true })("PullRequestReviewGuideServic
       const service = yield* makeService({
         ...repositories,
         stored,
-        generate: () =>
-          Effect.succeed({
-            stops: [
-              {
-                title: "The feature",
-                summary: "The change.",
-                attention: null,
-                excerpts: [{ path: "feature.txt", side: "new", start: 1, end: 3, caption: "" }],
-                files: [],
-                notes: [],
-                questions: [],
-              },
-            ],
-          }),
+        generate: (input) =>
+          fs.readFileString(input.diffPath).pipe(
+            Effect.orDie,
+            Effect.map((evidence) => {
+              assert.include(evidence, "diff --git a/feature.txt b/feature.txt");
+              assert.include(evidence, "+line 10");
+              assert.notInclude(evidence, "lower.txt");
+              return {
+                stops: [
+                  {
+                    title: "The feature",
+                    flow: [
+                      { from: "Input", action: "updates", to: "Feature", path: "feature.txt" },
+                      { from: "Input", action: "updates", to: "Unrelated", path: "unrelated.txt" },
+                    ],
+                    summary: "The change.",
+                    attention: null,
+                    excerpts: [
+                      { path: "feature.txt", side: "new" as const, start: 1, end: 3, caption: "" },
+                    ],
+                    files: [],
+                    notes: [],
+                    questions: [],
+                  },
+                ],
+              };
+            }),
+          ),
       });
       const runs = yield* watchRuns;
       yield* runs.generate(service, reference);
       const result = yield* runs.settled(service, reference);
       assert.notStrictEqual(result.run?._tag, "Failed", JSON.stringify(result.run));
+      assert.deepStrictEqual(result.guide?.stops[0]?.flow, [
+        { from: "Input", action: "updates", to: "Feature", path: "feature.txt" },
+      ]);
       assert.deepStrictEqual(result.guide?.stops[0]?.excerpts, [
         { path: "feature.txt", side: "new", start: 1, end: 3, caption: "" },
       ]);
@@ -1614,7 +1668,7 @@ it.layer(layerBase, { excludeTestServices: true })("PullRequestReviewGuideServic
           origin: { canonicalKey: "github.com/acme/app", remoteUrl: repositories.remote },
         },
         locator: { source: "git-remote", remoteName: "upstream", remoteUrl: parent },
-        generate: () => Effect.succeed({ stops: [] }),
+        generate: () => Effect.succeed(featureGuide),
       });
       const runs = yield* watchRuns;
       yield* runs.generate(service, reference);

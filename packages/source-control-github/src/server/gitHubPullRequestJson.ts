@@ -1683,7 +1683,9 @@ function toThreadComment(
     editedAt: comment.lastEditedAt,
     url: trimmed(comment.url),
     ...(reviewUrl === null ? {} : { reviewUrl }),
-    ...(comment.pullRequestReview?.submittedAt && comment.pullRequestReview.commit
+    ...("pullRequestReview" in comment &&
+    comment.pullRequestReview?.submittedAt &&
+    comment.pullRequestReview.commit
       ? {
           reviewCommit: comment.pullRequestReview.commit.oid,
           reviewSubmittedAt: comment.pullRequestReview.submittedAt,

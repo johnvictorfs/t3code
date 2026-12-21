@@ -244,8 +244,8 @@ export class ThreadWorkstreamUnsupportedError extends Schema.TaggedError<ThreadW
     threadId: ThreadId,
   },
 ) {
-  override get message(): string {
-    return m(msg("Update this environment's server to use workstreams."));
+  get i18nMessage(): MarkedText {
+    return [msg("Update this environment's server to use workstreams.")];
   }
 }
 

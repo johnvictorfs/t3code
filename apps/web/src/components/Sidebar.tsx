@@ -2918,7 +2918,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       const drop =
         event.over === null ? null : resolveWorkstreamDrop(draggedId, String(event.over.id));
       if (dragged !== undefined && drop !== null) {
-        if (!checkThreadOperations([dragged])) return;
+        if (!checkThreadOperations([dragged], undefined, messages)) {
+          return;
+        }
         const draggedRef = scopeThreadRef(dragged.environmentId, dragged.id);
         void runThreadWorkstreamAction({
           action: drop.kind === "folder" ? `workstream:${drop.folder.id}` : "workstream:none",
@@ -3321,7 +3323,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           return;
         }
         if (choice === "settle") {
-          if (!checkThreadOperations(settlingThreads, true)) return;
+          if (!checkThreadOperations(settlingThreads, true, messages)) {
+            return;
+          }
           // Not settleThreads: it only knows drawn rows, and a closed folder hides most of its own.
           const coSettlingKeys = new Set(threadKeys);
           for (const thread of settlingThreads) {
@@ -3330,7 +3334,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           return;
         }
         if (choice.startsWith("snooze:")) {
-          if (!checkThreadOperations(folderThreads, true)) return;
+          if (!checkThreadOperations(folderThreads, true, messages)) {
+            return;
+          }
           const preset =
             choice === "snooze:custom"
               ? await requestCustomSnooze()
@@ -3355,7 +3361,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               stackedThreadToast({
                 type: "error",
                 title: gt`Failed to snooze threads`,
-                description: thrownErrorMessage(failure.error, m) ?? gt`An error occurred.`,
+                description: thrownErrorMessage(failure.error, messages) ?? gt`An error occurred.`,
               }),
             );
           }
@@ -3391,6 +3397,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           });
           if (result._tag !== "Success") return;
           showWorkstreamUndoToast({
+            undoLabel: gt`Undo`,
             title: gt`Workstream archived`,
             workstreamName: folder.workstream.name,
             onUndo: () =>
