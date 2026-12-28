@@ -8,7 +8,6 @@ import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts/envir
 import type { ContextMenuSource } from "@t3tools/contracts/ipc";
 import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
 import type { Workstreams } from "@t3tools/contracts/workstreams";
-import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
 import {
   dropThreadContext,
   endThreadContextDrag,
@@ -1536,8 +1535,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     },
   );
 
+  const environmentServerConfigs = useAtomValue(environmentPresentations.serverConfigsAtom);
   const workstreamsByEnvironment = new Map(
-    [...serverConfigs].map(([environmentId, config]) => [
+    [...environmentServerConfigs].map(([environmentId, config]) => [
       environmentId,
       config.settings.workstreams,
     ]),

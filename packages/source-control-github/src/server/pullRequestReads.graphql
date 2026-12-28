@@ -545,6 +545,9 @@ query PullRequestActivity(
           state
           isMinimized
           submittedAt
+          commit {
+            oid
+          }
           lastEditedAt
           url
           author {

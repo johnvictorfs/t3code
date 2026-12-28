@@ -1,4 +1,4 @@
-import { ReviewGuideProjections } from "@t3tools/contracts";
+import { ReviewGuideProjections } from "@t3tools/contracts/pullRequestReviewGuide";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

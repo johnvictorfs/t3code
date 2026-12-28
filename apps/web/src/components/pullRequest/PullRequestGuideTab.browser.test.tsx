@@ -294,6 +294,15 @@ it("leaves a non-Latin key to a shortcut configured on it", async () => {
     <PullRequestGuideTab
       environmentId={EnvironmentId.make("environment")}
       reference={{ ...reference, number: 2 }}
+      guidesEnabled
+      headSha="head"
+      baseBranch="main"
+      projectionQuery={{
+        data: threeStopGuide.projections!,
+        error: null,
+        isPending: false,
+        refresh: () => {},
+      }}
       title="Test pull request"
       workspaceRoot="/workspace"
       active

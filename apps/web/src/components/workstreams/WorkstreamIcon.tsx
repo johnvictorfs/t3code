@@ -1,4 +1,5 @@
-import type { EnvironmentId, ProjectIconOverride } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProjectIconOverride } from "@t3tools/contracts/project";
 import { LayersIcon } from "lucide-react";
 
 import { cn } from "~/lib/utils";

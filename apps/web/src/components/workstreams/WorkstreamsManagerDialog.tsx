@@ -1,5 +1,6 @@
 import { moveWorkstreamId, type WorkstreamEntry } from "@t3tools/client-runtime/state/workstreams";
-import type { EnvironmentId, EnvironmentMachineKind, WorkstreamId } from "@t3tools/contracts";
+import type { EnvironmentId, WorkstreamId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
 import { ArrowDownIcon, ArrowUpIcon, PencilIcon, PlusIcon } from "lucide-react";
 import { T, part, plural, useGT } from "gt-react";
 import { useState } from "react";

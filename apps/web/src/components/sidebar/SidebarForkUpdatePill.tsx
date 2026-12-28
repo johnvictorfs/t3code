@@ -1,8 +1,8 @@
 import {
   DESKTOP_APP_ACTIVATION_PROTOCOL_VERSION,
   DesktopAppActivationPlatform,
-  type DesktopForkUpdateState,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/desktopAppActivation";
+import { type DesktopForkUpdateState } from "@t3tools/contracts/ipc";
 import * as Schema from "effect/Schema";
 import { DownloadIcon, RotateCwIcon, TriangleAlertIcon } from "lucide-react";
 import { useEffect, useState } from "react";

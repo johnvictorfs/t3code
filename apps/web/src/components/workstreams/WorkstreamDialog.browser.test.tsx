@@ -1,10 +1,7 @@
 import { listWorkstreams } from "@t3tools/client-runtime/state/workstreams";
-import {
-  EnvironmentId,
-  type ThreadPullRequestLink,
-  type Workstream,
-  WorkstreamId,
-} from "@t3tools/contracts";
+import { EnvironmentId, WorkstreamId } from "@t3tools/contracts/baseSchemas";
+import { type ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
+import { type Workstream } from "@t3tools/contracts/workstreams";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 

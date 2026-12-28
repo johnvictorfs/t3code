@@ -628,26 +628,24 @@ export function ProviderInstanceDetail({
             }
           />
         ) : null}
-        {(
-          <SettingsRow
-            title={gt`Usage budget`}
-            description={gt`What this account's usage limit is worth in dollars. The usage chip works out dollars used and left from the percent used, so it needs a provider that reports usage.`}
-            control={
-              <UsageBudgetField
-                id={`provider-instance-${instanceId}-usage-budget`}
-                value={instance.usageBudgetUsd}
-                onCommit={(budget) => {
-                  const { usageBudgetUsd: _omit, ...rest } = instance;
-                  void onUpdate(
-                    budget === undefined
-                      ? (rest as ProviderInstanceConfig)
-                      : ({ ...rest, usageBudgetUsd: budget } as ProviderInstanceConfig),
-                  );
-                }}
-              />
-            }
-          />
-        ) : null}
+        <SettingsRow
+          title={gt`Usage budget`}
+          description={gt`What this account's usage limit is worth in dollars. The usage chip works out dollars used and left from the percent used, so it needs a provider that reports usage.`}
+          control={
+            <UsageBudgetField
+              id={`provider-instance-${instanceId}-usage-budget`}
+              value={instance.usageBudgetUsd}
+              onCommit={(budget) => {
+                const { usageBudgetUsd: _omit, ...rest } = instance;
+                void onUpdate(
+                  budget === undefined
+                    ? (rest as ProviderInstanceConfig)
+                    : ({ ...rest, usageBudgetUsd: budget } as ProviderInstanceConfig),
+                );
+              }}
+            />
+          }
+        />
       </SettingsSection>
 
       <SettingsSection title={gt`Launch settings`} {...inertWhenReadOnly}>

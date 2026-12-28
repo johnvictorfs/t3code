@@ -1,4 +1,5 @@
-import { WorkstreamId, type Workstream, type Workstreams } from "@t3tools/contracts";
+import { WorkstreamId } from "@t3tools/contracts/baseSchemas";
+import { type Workstream, type Workstreams } from "@t3tools/contracts/workstreams";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

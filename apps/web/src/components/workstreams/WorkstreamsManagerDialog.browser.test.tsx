@@ -1,5 +1,6 @@
 import { listWorkstreams } from "@t3tools/client-runtime/state/workstreams";
-import { EnvironmentId, type Workstream } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type Workstream } from "@t3tools/contracts/workstreams";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 

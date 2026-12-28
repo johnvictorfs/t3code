@@ -1,7 +1,7 @@
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- the Effect spawner kills its child when the scope closes, and the update has to outlive this app.
 import * as NodeChildProcess from "node:child_process";
 
-import type { DesktopForkUpdateState } from "@t3tools/contracts";
+import type { DesktopForkUpdateState } from "@t3tools/contracts/ipc";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

@@ -1,9 +1,6 @@
-import {
-  type ServerSettingsPatch,
-  type Workstream,
-  type WorkstreamId,
-  type Workstreams,
-} from "@t3tools/contracts";
+import { type WorkstreamId } from "@t3tools/contracts/baseSchemas";
+import { type ServerSettingsPatch } from "@t3tools/contracts/settings";
+import { type Workstream, type Workstreams } from "@t3tools/contracts/workstreams";
 
 export interface WorkstreamEntry {
   readonly id: WorkstreamId;

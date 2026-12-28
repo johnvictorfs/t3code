@@ -1,11 +1,11 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Effect's Path has no matchesGlob.
 import * as NodePath from "node:path";
 
+import { type PullRequestProjectionsInput } from "@t3tools/contracts/pullRequest";
 import {
   ProjectionCompatibility,
-  type PullRequestProjectionsInput,
   type ReviewGuideProjections,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pullRequestReviewGuide";
 import { readImageDimensions } from "@t3tools/shared/imageDimensions";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

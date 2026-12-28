@@ -199,7 +199,7 @@ import {
 } from "./pullRequestPresentation";
 import { resolveFilterOptions } from "./pullRequestListOptions";
 import { PullRequestGuideTab } from "./PullRequestGuideTab";
-import { lastViewerReview } from "@t3tools/contracts";
+import { lastViewerReview } from "@t3tools/contracts/pullRequest";
 import { guideRunKey, useGuideRunStore } from "./guide/guideRunStore";
 import { useReviewGuideWriter } from "./guide/useReviewGuideWriter";
 

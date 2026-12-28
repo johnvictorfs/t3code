@@ -1,5 +1,5 @@
 import { resolveFolderWorkstream } from "@t3tools/client-runtime/state/workstreams";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 import type { DraftSessionState } from "../composerDraftStore";
 import { useEnvironmentWorkstreams } from "./useWorkstreams";

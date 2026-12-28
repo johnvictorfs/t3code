@@ -140,40 +140,40 @@ export function PullRequestListGroups({
               />
             ) : null}
             <CollapsiblePanel animate={false} className="overflow-visible">
-            {group.entries.map((entry, index) => {
-              const entryKey = pullRequestEntryKey(entry);
-              const environmentLabel = environmentLabels?.get(entry.environmentId);
-              return (
-                <Fragment key={entryKey}>
-                  {index > 0 ? <Separator /> : null}
-                  <PullRequestRow
-                    statsKey={entryKey}
-                    statsRef={statsRef}
-                    entry={entry}
-                    showProjectTitle
-                    showProvider={showProvider}
-                    {...(environmentLabel !== undefined ? { environmentLabel } : {})}
-                    matchedElsewhere={
-                      query.length > 0 &&
-                      scorePullRequestMatch(entry, query) <= MATCHED_ELSEWHERE_SCORE
-                    }
-                    selected={
-                      selected?.environmentId === entry.environmentId &&
-                      selected.repository === entry.repository &&
-                      selected.host?.toLowerCase() === entry.host.toLowerCase() &&
-                      selected.number === entry.number
-                    }
-                    onSelect={onSelect}
-                    onIntent={onIntent}
-                    hostActions={hostActionsOf(entry)}
-                    onActed={onActed}
-                    closing={closingKeys.has(entryKey)}
-                    sweeping={sweepingKeys.has(entryKey)}
-                    onCloseSweepStart={onCloseSweepStart}
-                  />
-                </Fragment>
-              );
-            })}
+              {group.entries.map((entry, index) => {
+                const entryKey = pullRequestEntryKey(entry);
+                const environmentLabel = environmentLabels?.get(entry.environmentId);
+                return (
+                  <Fragment key={entryKey}>
+                    {index > 0 ? <Separator /> : null}
+                    <PullRequestRow
+                      statsKey={entryKey}
+                      statsRef={statsRef}
+                      entry={entry}
+                      showProjectTitle
+                      showProvider={showProvider}
+                      {...(environmentLabel !== undefined ? { environmentLabel } : {})}
+                      matchedElsewhere={
+                        query.length > 0 &&
+                        scorePullRequestMatch(entry, query) <= MATCHED_ELSEWHERE_SCORE
+                      }
+                      selected={
+                        selected?.environmentId === entry.environmentId &&
+                        selected.repository === entry.repository &&
+                        selected.host?.toLowerCase() === entry.host.toLowerCase() &&
+                        selected.number === entry.number
+                      }
+                      onSelect={onSelect}
+                      onIntent={onIntent}
+                      hostActions={hostActionsOf(entry)}
+                      onActed={onActed}
+                      closing={closingKeys.has(entryKey)}
+                      sweeping={sweepingKeys.has(entryKey)}
+                      onCloseSweepStart={onCloseSweepStart}
+                    />
+                  </Fragment>
+                );
+              })}
             </CollapsiblePanel>
           </Collapsible>
         ))}

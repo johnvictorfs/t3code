@@ -8,7 +8,8 @@ import {
   listWorkstreams,
   resolveThreadWorkstream,
 } from "@t3tools/client-runtime/state/workstreams";
-import type { EnvironmentId, ScopedThreadRef, WorkstreamId } from "@t3tools/contracts";
+import type { EnvironmentId, WorkstreamId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { getMessages, msg } from "gt-react";
 
 import { openWorkstreamDialog } from "../components/workstreams/workstreamDialogs";

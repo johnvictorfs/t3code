@@ -1,4 +1,5 @@
-import { EnvironmentId, type ThreadPullRequestLink, WorkstreamId } from "@t3tools/contracts";
+import { EnvironmentId, WorkstreamId } from "@t3tools/contracts/baseSchemas";
+import { type ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
 import { describe, expect, it } from "vite-plus/test";
 
 import { openThreadCounts, workstreamChanges, workstreamPullRequests } from "./workstreams.logic";

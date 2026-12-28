@@ -12,16 +12,15 @@ import {
   type LucideIcon,
   XIcon,
 } from "lucide-react";
+import { type EnvironmentId, type WorkstreamId } from "@t3tools/contracts/baseSchemas";
+import { type ProjectIconOverride } from "@t3tools/contracts/project";
+import { type ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
 import {
-  type EnvironmentId,
-  type ProjectIconOverride,
-  type ThreadPullRequestLink,
   WORKSTREAM_BRIEF_MAX_LENGTH,
   WORKSTREAM_NAME_MAX_LENGTH,
   WORKSTREAM_RESOURCE_MAX_LENGTH,
   WORKSTREAM_RESOURCES_MAX,
-  type WorkstreamId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/workstreams";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { lazy, Suspense, useId, useRef, useState, type RefObject } from "react";
 

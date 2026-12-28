@@ -1,5 +1,5 @@
 import { listWorkstreams } from "@t3tools/client-runtime/state/workstreams";
-import type { EnvironmentId, WorkstreamId } from "@t3tools/contracts";
+import type { EnvironmentId, WorkstreamId } from "@t3tools/contracts/baseSchemas";
 import { LayersIcon } from "lucide-react";
 import { type MouseEvent as ReactMouseEvent } from "react";
 import { T, useGT } from "gt-react";

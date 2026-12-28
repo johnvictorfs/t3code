@@ -489,8 +489,7 @@ const make = Effect.gen(function* () {
             : Effect.succeed(result.stdout),
         ),
       );
-  const changedPaths = (cwd: string, base: string) =>
-    diff(cwd, base, ["--name-only", "-z"]);
+  const changedPaths = (cwd: string, base: string) => diff(cwd, base, ["--name-only", "-z"]);
 
   const projectionSlots = yield* Semaphore.make(2);
   const projections: PullRequestReviewGuideService["Service"]["projections"] = Effect.fn(

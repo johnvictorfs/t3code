@@ -1,4 +1,5 @@
-import type { EnvironmentId, Workstreams } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { Workstreams } from "@t3tools/contracts/workstreams";
 
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentServerConfigsAtom, serverEnvironment } from "../state/server";

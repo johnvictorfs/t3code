@@ -1,12 +1,9 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { WorkstreamChanges } from "@t3tools/client-runtime/state/workstreams";
-import type {
-  EnvironmentId,
-  ProjectIconOverride,
-  ThreadPullRequestLink,
-  Workstream,
-  WorkstreamId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, WorkstreamId } from "@t3tools/contracts/baseSchemas";
+import type { ProjectIconOverride } from "@t3tools/contracts/project";
+import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
+import type { Workstream } from "@t3tools/contracts/workstreams";
 import {
   threadPullRequestUpdatedAtMs,
   visibleThreadPullRequests,

@@ -1,10 +1,10 @@
 import { stopFilePaths } from "@t3tools/client-runtime/review-guide-tour";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { PullRequestProjectionsInput } from "@t3tools/contracts/pullRequest";
 import type {
-  EnvironmentId,
-  PullRequestProjectionsInput,
   PullRequestReviewGuideStop,
   ReviewGuideProjections,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pullRequestReviewGuide";
 import { T, useGT } from "gt-react";
 import { ArrowRightIcon, ArrowUpRightIcon, FocusIcon, Maximize2Icon } from "lucide-react";
 import { useState } from "react";

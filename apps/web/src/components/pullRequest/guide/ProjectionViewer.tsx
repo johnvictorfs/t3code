@@ -1,8 +1,6 @@
-import type {
-  EnvironmentId,
-  PullRequestProjectionsInput,
-  ReviewGuideProjections,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { PullRequestProjectionsInput } from "@t3tools/contracts/pullRequest";
+import type { ReviewGuideProjections } from "@t3tools/contracts/pullRequestReviewGuide";
 import type { HtmlRenderTheme } from "@t3tools/shared/htmlRender";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { useGT, useMessages } from "gt-react";

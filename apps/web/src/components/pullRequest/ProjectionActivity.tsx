@@ -1,4 +1,5 @@
-import type { EnvironmentId, ProjectionJob } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProjectionJob } from "@t3tools/contracts/pullRequest";
 import { useAtomValue } from "@effect/atom-react";
 import { Atom, AsyncResult } from "effect/reactivity";
 import { useGT } from "gt-react";

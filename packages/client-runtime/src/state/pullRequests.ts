@@ -26,7 +26,6 @@ import {
   type PullRequestListEntry,
   type PullRequestRef,
   type PullRequestProjectionsInput,
-  type ReviewGuideProjections,
   type PullRequestMergeMethod,
   type PullRequestLabel,
   type PullRequestLabelCandidateList,
@@ -36,6 +35,7 @@ import {
   type PullRequestState,
   type PullRequestSubscribeRefreshesInput,
 } from "@t3tools/contracts/pullRequest";
+import type { ReviewGuideProjections } from "@t3tools/contracts/pullRequestReviewGuide";
 import { PullRequestReviewGuideResult } from "@t3tools/contracts/pullRequestReviewGuide";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";

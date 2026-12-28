@@ -1,4 +1,5 @@
-import type { ProviderInstanceId, ServerProviderUsageWindow } from "@t3tools/contracts";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
 import {
   type ProviderUsageSummary,
   remainingPercent,

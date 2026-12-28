@@ -33,7 +33,6 @@ import {
   type SidebarSection,
   resolveSidebarDropVerb,
   groupSidebarThreadsByProject,
-  threadGroupDestinations,
   groupSidebarThreadsByWorkstream,
   resolveSidebarFolderDot,
   withoutRemovedCheckout,
@@ -48,7 +47,13 @@ import {
   adjacentGroupMembers,
   placePinnedGroups,
 } from "@t3tools/client-runtime/state/thread-groups";
-import { EnvironmentId, ProjectId, RunId, ThreadId, WorkstreamId } from "@t3tools/contracts/baseSchemas";
+import {
+  EnvironmentId,
+  ProjectId,
+  RunId,
+  ThreadId,
+  WorkstreamId,
+} from "@t3tools/contracts/baseSchemas";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { Workstream } from "@t3tools/contracts/workstreams";
 
@@ -1124,12 +1129,12 @@ describe("resolveSidebarFolderDot", () => {
     };
 
     expect(resolveSidebarFolderDot([idle])).toBeNull();
-    // A waiting thread stays quiet even with an unread completion, like its row.
+    // A waiting thread reads as working, even with an unread completion.
     expect(
       resolveSidebarFolderDot([{ ...unread, runtime: { ...runtime, status: "idle" as const } }]),
-    ).toBeNull();
+    ).toBe("working");
     expect(resolveSidebarFolderDot([idle, working])).toBe("working");
-    expect(resolveSidebarFolderDot([working, unread])).toBe("unread");
+    expect(resolveSidebarFolderDot([working, unread])).toBe("working");
     expect(resolveSidebarFolderDot([unread, limited])).toBe("attention");
   });
 });

@@ -7,12 +7,9 @@ import {
   type WorkstreamChanges,
   type WorkstreamEntry,
 } from "@t3tools/client-runtime/state/workstreams";
-import {
-  type EnvironmentId,
-  type ServerSettingsPatch,
-  WorkstreamId,
-  type Workstreams,
-} from "@t3tools/contracts";
+import { type EnvironmentId, WorkstreamId } from "@t3tools/contracts/baseSchemas";
+import { type ServerSettingsPatch } from "@t3tools/contracts/settings";
+import { type Workstreams } from "@t3tools/contracts/workstreams";
 import { useAtomValue } from "@effect/atom-react";
 
 import { randomUUID } from "../lib/utils";
